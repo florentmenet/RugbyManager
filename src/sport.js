@@ -76,7 +76,11 @@ const Sport=(()=>{
     return (t==='young'&&p.age<=23?1.32:t==='late'?(p.age>=25?1.65:.86):1)*(p.switchRole? .87:1);
   }
   const injury=p=>feature(p)==='brittle'?1.6:1;
-  const measured=p=>!p.generated&&typeof DATA!=='undefined'&&DATA.body?.[p.name];
+  function measured(p){
+    if(p.generated||typeof DATA==='undefined')return null;
+    const measurements=DATA.body?.[p.name];
+    return Array.isArray(measurements)&&measurements.length===2?measurements:null;
+  }
   let baseAges;
   function body(p){
     const [cm,kg]=sizes[origins(p)],young=bound(22-p.age,0,7);

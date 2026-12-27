@@ -1,4 +1,8 @@
 .mc-neg{display:grid;gap:12px;margin-top:16px}
+.mc-interest{display:block;font-weight:600;line-height:1.35}
+.mc-interest.mc-open{color:var(--mint)}
+.mc-interest.mc-closed{color:var(--red)}
+.mc-interest.mc-unknown{color:#ffd18b}
 .mc-neg p{font-size:12px;line-height:1.55;color:var(--muted);margin:0}
 .mc-neg>.row+p{margin-top:-7px}
 .mc-neg .mc-presets{gap:6px}

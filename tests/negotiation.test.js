@@ -57,6 +57,27 @@ for(const offer of [initial,noBonus,lowWage]){
   assert.notEqual(star.club,game.id);
 }
 {
+  const game=Sim.create('oyonnax');
+  const players=Sim.all(game);
+  const smith=players.find(p=>p.name==='Marcus Smith');
+  assert.equal(Business.marketInterest(game,smith),'closed');
+  game.reports[smith.id]=100;
+  assert.equal(Business.marketInterest(game,smith),'closed');
+  assert.equal(Business.marketInterest(game,Sim.squad(game)[0]),'');
+  const prospect=players.find(p=>p.club&&p.club!==game.id&&p.contract>1&&!Business.unavailable(game,p));
+  assert.equal(Business.marketInterest(game,prospect),'unknown');
+  assert.equal(Sim.scout(game,game.scouts[0].id,{player:prospect.id}),'');
+  Sim.tick(game);
+  assert.equal(Business.marketInterest(game,prospect),'open');
+  const saved=clone(game);
+  assert.equal(Business.marketInterest(saved,saved.players[prospect.id]),'open');
+  prospect.blocked=game.id;
+  prospect.until=Business.day(game)+6;
+  assert.equal(Business.marketInterest(game,prospect),'closed');
+  game.week+=6;
+  assert.equal(Business.marketInterest(game,prospect),'open');
+}
+{
   const game=clone(world),p=Sim.squad(game).find(p=>p.rating<75);
   const fee=Sim.cost(p);
   const t=Object.values(game.teams).find(t=>Economy.canBuy(game,t,p,fee*1.25));

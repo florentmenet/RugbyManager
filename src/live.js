@@ -33,7 +33,7 @@ const Live = (() => {
   function stage(m, archive){
     const t = teams(m)[0];
     const f = archive ? m : Sim.next(s);
-    const round = f && (f.stage === 'Saison régulière' ? 'Journée '+f.round : f.stage);
+    const round = f && (f.stage === 'Saison régulière' && f.round ? 'Journée '+f.round : f.stage);
     return esc([f?.cup?Cups.title(f.cup):LEAGUES[t.league],round,m.derby?'Derby':''].filter(Boolean).join('  ·  '));
   }
   function header(m, archive){
@@ -113,22 +113,86 @@ const Live = (() => {
       <div class="lv-feed" tabindex="0">${rows || `<div class="lv-empty">${icon('activity',28)}<p>${empty}</p></div>`}</div>
     </section>`;
   }
+  function incidentText(m,kind,entry){
+    const {side,minute,fromPenalty}=entry;
+    if(fromPenalty){
+      return kind==='lineouts'?'Pénaltouche volée par la défense.':'Mêlée perdue après le choix sur pénalité.';
+    }
+    // Une phase peut donner un carton et des points. La transformation
+    // figure déjà dans le fil du match, on montre ici le fait de jeu initial.
+    const sequence=m.events.filter(event=>{
+      if(event.minute<minute||event.minute>minute+1)return false;
+      if(event.side===side)return event.type==='red'||event.type==='yellow';
+      return event.type==='penalty'||event.type==='try';
+    });
+    const action={
+      scrums:'Introduction perdue.',
+      lineouts:'Lancer intercepté.',
+      penalties:'Pénalité concédée.'
+    }[kind];
+    return [action,...sequence.map(event=>event.text)].join(' ');
+  }
+  function incidentList(m,kind,clubs){
+    const incidents=m.incidents[kind];
+    const periods=[['1re période',0,40],['2e période',40,80],['Prolongation',80,100]];
+    return periods.map(([period,start,end])=>{
+      const entries=incidents.filter(e=>e.minute>start&&e.minute<=end);
+      if(!entries.length)return '';
+      const count=clubs.map((t,i)=>esc(t.abbr)+' '+entries.filter(e=>e.side===i).length);
+      return `<div class="lv-period"><strong>${period}</strong><span>${count.join(' · ')}</span></div>
+        ${entries.map(entry=>`<div class="lv-incident">
+          <time>${entry.minute}′</time>
+          <b>${esc(clubs[entry.side].abbr)}</b>
+          <span>${esc(incidentText(m,kind,entry))}</span>
+        </div>`).join('')}`;
+    }).join('');
+  }
+  function review(m,clubs){
+    const st=m.stats;
+    const lost=kind=>st[kind]&&st[kind+'Won']&&st[kind].map((total,i)=>total-st[kind+'Won'][i]);
+    const categories=[
+      ['lineouts','Touches perdues',lost('lineouts')],
+      ['scrums','Mêlées perdues',lost('scrums')],
+      ['penalties','Pénalités concédées',st.penalties]
+    ];
+    let incomplete=false;
+    const rows=categories.map(([kind,label,totals])=>{
+      if(!totals)return '';
+      const recorded=m.incidents?.[kind]?.length||0;
+      if(recorded<totals[0]+totals[1])incomplete=true;
+      const content=`<b>${totals[0]}</b><span>${label}${recorded?icon('chevron-down',14):''}</span><b>${totals[1]}</b>`;
+      if(!recorded)return `<div class="lv-stat lv-summary">${content}</div>`;
+      return `<details class="lv-review">
+        <summary class="lv-stat lv-summary">${content}</summary>
+        <div class="lv-incidents">${incidentList(m,kind,clubs)}</div>
+      </details>`;
+    }).join('');
+    return rows+(incomplete?'<p class="lv-incomplete">Cette sauvegarde ne contient pas toutes les minutes des actions. Les totaux couvrent le match complet.</p>':'');
+  }
+  document.addEventListener('toggle',event=>{
+    const section=event.target;
+    if(section.open&&section.matches('.lv-review'))section.scrollIntoView({block:'nearest'});
+  },true);
   function stats(m){
     const st=m.stats,clubs=teams(m);
     const lines=[
       ['Possession','possession',' %'], ['Occupation','territory',' %'], ['Mètres gagnés','metres'],
       ['Essais','tries'], ['Transformations','conversions'], ['Pénalités réussies','kicks'], ['Drops','drops'],
       ['Plaquages','tackles'], ['Ballons récupérés','turnovers'], ['Mêlées gagnées','scrumsWon','','scrums'],
-      ['Touches gagnées','lineoutsWon','','lineouts'], ['Pénalités concédées','penalties'], ['Cartons jaunes','yellow'], ['Cartons rouges','red']
+      ['Touches gagnées','lineoutsWon','','lineouts'], ['Cartons jaunes','yellow'], ['Cartons rouges','red']
     ];
+    if(!m.done)lines.splice(-2,0,['Pénalités concédées','penalties']);
     return `<div class="lv-stats">
       <div class="lv-stat-teams"><span>${badge(clubs[0],23)} ${esc(clubs[0].abbr)}</span><span>${esc(clubs[1].abbr)} ${badge(clubs[1],23)}</span></div>
       ${lines.map(([label,key,unit='',total])=>{
-        const pair=key==='tries'?m.tries:st[key], sum=pair[0]+pair[1];
+        const pair=key==='tries'?m.tries:st[key];
+        if(!pair||(total&&!st[total]))return '';
+        const sum=pair[0]+pair[1];
         const value=i=>pair[i]+unit+(total?'/'+st[total][i]:'');
         return `<div class="lv-stat"><b>${value(0)}</b><span>${label}</span><b>${value(1)}</b></div>
           <div class="lv-meter ${sum?'':'lv-blank'}"><i style="width:${sum?100*pair[0]/sum:0}%"></i></div>`;
       }).join('')}
+      ${m.done?review(m,clubs):''}
     </div>`;
   }
   function pitch(m){

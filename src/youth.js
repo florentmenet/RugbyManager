@@ -3,6 +3,54 @@ const Youth=(()=>{
  const profiles={any:'Tous les profils',pack:'Monstre physique',wing:'Ailier explosif',foot:'Buteur',ruck:'Gratteur',play:'Meneur de jeu',touch:'Spécialiste de la touche',prop:'Pilier dominant',multi:'Polyvalent'};
  const roles={pack:['PR','LK','BR'],wing:['WG','FB'],foot:['FH','FB'],ruck:['BR','HK'],play:['SH','FH'],touch:['LK','BR'],prop:['PR'],multi:['CE','FB','BR','FH']};
  const stamp=s=>s.year*52+s.week-1;
+ const reportDate=week=>when(week%52+1,'date',Math.floor(week/52));
+ const deadline=q=>reportDate(q.until);
+ function buttons(p){
+   return `<div class="yu-actions" role="group" aria-label="Décision pour ${esc(p.name)}">
+     ${btn('promote','Promouvoir','arrow-up-right','',p.id)}
+     ${btn('release','Libérer','','plain',p.id)}
+   </div>`;
+ }
+ function promotionDialog(p){
+   const room=s.cap-Sim.wages(s);
+   const after=room-p.wage;
+   const body=`${identity(p)}<p>Premier contrat professionnel de trois saisons, jusqu’en juin ${s.year+3}.</p>
+     <div class="cells duo">${cell('Salaire annuel',cash(p.wage))}${cell('Marge actuelle',cash(room))}</div>`;
+   if(after<0){
+     openModal('Promotion au groupe professionnel',body+`
+       <p class="negative">Il manque ${cash(-after)} de marge salariale pour signer ce contrat.</p>
+       <div class="modalfoot row wrap">${btn('close','Fermer')}${navBtn('finance','Consulter le budget','wallet')}</div>`);
+     return;
+   }
+   confirmBox('Promotion au groupe professionnel',body+`
+     <p>Après signature, votre marge salariale sera de ${cash(after)} par an. Une place se libérera au centre.</p>`,
+     'academy-promote-confirm',p.id,'Signer le contrat');
+ }
+ function action(act,{id}){
+   if(!['promote','release','academy-promote-confirm','academy-release-confirm'].includes(act))return false;
+   const p=s.academy.find(player=>player.id===id);
+   if(!p||nat()){
+     toast('Ce joueur ne fait plus partie du centre.');
+     return true;
+   }
+   switch(act){
+     case 'promote':
+       promotionDialog(p);
+       break;
+     case 'release':
+       confirmBox('Libérer ce joueur ?',identity(p)+`
+         <p>Il quittera le centre immédiatement et pourra signer dans un autre club. Cette décision libère une place, sans indemnité ni variation de la masse salariale.</p>`,
+         'academy-release-confirm',id,'Confirmer la libération');
+       break;
+     case 'academy-promote-confirm':
+       operation(Sim.promote(s,p),p.name+' a signé pour trois saisons.');
+       break;
+     case 'academy-release-confirm':
+       operation(Sim.release(s,p),p.name+' est désormais libre.');
+       break;
+   }
+   return true;
+ }
  function init(s){
    s.prospects??=[];s.ylog??=[];s.youth??=null;
    if(!s.youth)seasonStart(s,false);
@@ -23,9 +71,11 @@ const Youth=(()=>{
    const previous=s.youth?.champion;
    s.youth={teams,rounds,table:teams.map(id=>({id,pts:0,diff:0,w:0})),played:[],previous};
    for(const p of s.academy)p.espoir={games:0,tries:0,points:0};
+   const local=s.prospects.filter(q=>q.job==='local-'+s.year);
+   if(golden)for(const q of local)q.observedAt=stamp(s);
    if(golden&&Sim.rand(s)<.081+Finance.effect(s,'academy')*.002){
      s.youth.golden=true;
-     for(const {p} of s.prospects.filter(q=>q.job==='local-'+s.year).slice(-3)){p.pot=p.initialPot=Math.max(p.pot,Sim.int(s,89,97));p.golden=true}
+     for(const {p} of local.slice(-3)){p.pot=p.initialPot=Math.max(p.pot,Sim.int(s,89,97));p.golden=true}
      Sim.notify(s,'Formation','Une génération dorée','Trois candidats locaux se distinguent par leur potentiel. Consultez les dossiers avant la clôture.','youth');
    }
  }
@@ -33,14 +83,14 @@ const Youth=(()=>{
    j.months??=3;j.progress=(j.progress||0)+1;j.profile??='any';j.token??='r'+(++s.uid);
    const last=j.progress>=j.months;
    const candidates=s.prospects.filter(q=>q.job===j.token);
-   for(const q of candidates){q.samples+=q.keep?2:1;q.precision=a.precision||0}
+   for(const q of candidates)review(s,q,a.precision||0);
    const n=Sim.int(s,1,a.quality>=4?3:2);
    for(let i=0;i<n;i++){
      const profile=j.profile==='any'?Sim.pick(s,Object.keys(roles)):j.profile;
      const p=Sim.junior(s,'',Sim.pick(s,roles[profile]||KIT),j.nat||Sim.team(s).nat,a.quality);
      p.age=Sim.int(s,16,19);p.rating=Math.min(p.rating,59+2*(p.age-16)+a.quality);
      p.initial=p.rating;p.profil=profile;
-     s.prospects.push({p,job:j.token,scout:a.name,quality:a.quality,precision:a.precision||0,samples:1,profile,until:stamp(s)+4*(j.months-j.progress)+8});
+     s.prospects.push({p,job:j.token,scout:a.name,quality:a.quality,precision:a.precision||0,samples:1,profile,observedAt:stamp(s),until:stamp(s)+4*(j.months-j.progress)+8});
    }
    if(!last)j.remaining=4;
    s.ylog.unshift({when:stamp(s),scout:a.name,n,seen:candidates.length,month:j.progress,total:j.months});
@@ -53,11 +103,19 @@ const Youth=(()=>{
    const shift=((+p.id.slice(1)*(pot?7:13))%11)/10;
    return [Math.max(35,base-Math.round(error*(.6+shift*.8))),Math.min(99,base+Math.round(error*(1.4-shift*.8)))];
  }
+ // Conserver les fourchettes effectivement présentées, y compris si le réseau
+ // du club a changé entre deux observations.
+ function review(s,q,precision=q.precision){
+   q.previous={level:limits(q,false),potential:limits(q,true),when:q.observedAt};
+   q.samples+=q.keep?2:1;
+   q.precision=precision;
+   q.observedAt=stamp(s);
+ }
  function accept(s,id,take){
    const q=s.prospects.find(x=>x.p.id===id);
    if(!q)return 'Ce dossier est clos.';
    if(take){
-     if(s.academy.length>=Finance.academyLimit(s))return 'Centre complet. Améliorez les infrastructures ou promouvez un jeune.';
+     if(s.academy.length>=Finance.academyLimit(s))return 'Centre complet. Promouvez ou libérez un jeune pour faire de la place.';
      q.p.entered=stamp(s)-2026*52+1-4*(q.samples-1);
      q.p.espoir={games:0,tries:0,points:0};s.academy.push(q.p);
    }
@@ -67,7 +125,8 @@ const Youth=(()=>{
  function tick(s){
    if(Sim.team(s).national)return;
    if(s.week%4===0)for(const q of s.prospects){
-     if(q.local||!s.jobs.some(j=>j.token===q.job)&&q.keep)q.samples+=q.keep?2:1;
+     const extra=q.keep&&!s.jobs.some(j=>j.token===q.job);
+     if((q.local||extra)&&q.observedAt!==stamp(s))review(s,q);
    }
    const left=s.prospects.filter(q=>q.until<=stamp(s)||!q.local&&s.week%4===0&&q.samples>=3&&Sim.rand(s)<(q.keep?.008:.025));
    if(left.length){
@@ -107,14 +166,42 @@ const Youth=(()=>{
     Sim.notify(s,'Formation','Finale des Espoirs',s.teams[y.champion].short+' remporte le titre. Votre centre termine '+(y.table.findIndex(r=>r.id===s.id)+1)+'ᵉ de la saison régulière.','espoirs');
    }
  }
+ function dossier(q){
+   const {p,previous}=q;
+   const prior=previous?.when?reportDate(previous.when):'Précédent';
+   const current=q.observedAt?reportDate(q.observedAt):'Actuel';
+   const missing=q.samples>1&&!previous;
+   const label=q.local?'Candidature locale':profiles[q.profile];
+   const left=q.until-stamp(s);
+   const urgency=left<=0?'Dernière semaine':left+' sem. restante'+(left>1?'s':'');
+   return `<section class="panel pad yu-dossier" data-prospect="${p.id}">
+     <div class="row between wrap"><h2>${esc(p.name)}</h2>${tag(label)}</div>
+     <p>${COUNTRY[p.nat]} · ${p.age} ans · ${POS[p.pos]}</p>
+     <table class="yu-evaluation" aria-label="Estimations de ${esc(p.name)}">
+       <thead><tr><th>Rapport</th><th>Niveau</th><th>Potentiel</th></tr></thead>
+       <tbody>
+         ${previous?`<tr><th scope="row">${prior}</th><td>${previous.level.join('–')}</td><td>${previous.potential.join('–')}</td></tr>`:''}
+         <tr><th scope="row">${current}</th><td>${limits(q,false).join('–')}</td><td>${limits(q,true).join('–')}</td></tr>
+       </tbody>
+     </table>
+     ${missing?'<small>Estimation précédente indisponible pour ce dossier.</small>':''}
+     <p>${esc(q.scout)} · ${q.samples} observation${q.samples>1?'s':''}</p>
+     <p class="${left<=3?'negative':''}">Clôture le ${deadline(q)} · ${urgency}</p>
+     <div class="row wrap">
+       ${btn('yu-sign','Inviter au centre','check','primary',p.id)}
+       ${btn('yu-wait',q.keep?'Sous surveillance':'Observer','eye',q.keep?'mint':'',p.id)}
+       ${btn('yu-drop','Refuser','x','plain',p.id)}
+     </div>
+   </section>`;
+ }
  function view(){
    const active=s.jobs.filter(j=>j.youth);
    return `<div class="stack"><section class="panel pad"><div class="row between wrap"><h2>Centre de détection</h2>${navBtn('staff','Envoyer un recruteur','user-search','primary')}</div>
    <p>Un rapport toutes les quatre semaines. Garder un dossier ouvert affine l’estimation jusqu’à la fin de la mission. « Observer » donne la priorité au dossier, double les observations et réduit le risque de signature ailleurs. Les candidatures locales de juillet restent disponibles seize semaines.</p>
    ${active.map(j=>`<div class="block"><div class="row between"><b>${esc(s.scouts.find(a=>a.id===j.staff)?.name)} · ${COUNTRY[j.nat]||COUNTRY[team().nat]}</b>${tag((j.progress||0)+' / '+j.months+' mois')}</div>${bar(100*(j.progress||0)/j.months)}<small>${profiles[j.profile]} · Prochain rapport dans ${j.remaining} sem.</small></div>`).join('')}</section>
-   <div class="gridtwo">${s.prospects.slice().reverse().sort((a,b)=>Number(!!b.keep)-Number(!!a.keep)).map(q=>`<section class="panel pad"><div class="row between wrap"><h2>${esc(q.p.name)}</h2>${tag(q.local?'Candidature locale':profiles[q.profile])}</div><p>${COUNTRY[q.p.nat]} · ${q.p.age} ans · ${POS[q.p.pos]}</p><div class="cells duo">${cell('Niveau estimé',limits(q,false).join('–'))}${cell('Potentiel',limits(q,true).join('–'))}</div><p>${esc(q.scout)} · ${q.samples} observation(s) · ${Math.max(0,q.until-stamp(s))} sem. avant clôture</p><div class="row wrap">${btn('yu-sign','Inviter au centre','check','primary',q.p.id)}${btn('yu-wait',q.keep?'Sous surveillance':'Observer','eye',q.keep?'mint':'',q.p.id)}${btn('yu-drop','Refuser','x','plain',q.p.id)}</div></section>`).join('')}</div>
+   <div class="gridtwo">${s.prospects.slice().reverse().sort((a,b)=>Number(!!b.keep)-Number(!!a.keep)).map(dossier).join('')}</div>
    ${!s.prospects.length?empty('Aucun dossier ouvert. Lancez une mission jeunesse dans Staff.') :''}
-   <section class="panel">${headline('Archives des rapports',navBtn('academy','Mon centre'))}${s.ylog.map(r=>`<div class="ph border row between"><span>${when(r.when%52+1,'date',Math.floor(r.when/52))} · ${esc(r.scout)} · ${r.month}/${r.total}</span><b>${r.n} nouveaux · ${r.seen} suivis</b></div>`).join('')}</section></div>`;
+   <section class="panel">${headline('Archives des rapports',navBtn('academy','Mon centre'))}${s.ylog.map(r=>`<div class="ph border row between"><span>${when(r.when%52+1,'date',Math.floor(r.when/52))} · ${esc(r.scout)} · ${r.month}/${r.total}</span><b>${r.n} ${r.n>1?'nouveaux':'nouveau'} · ${r.seen} suivi${r.seen>1?'s':''}</b></div>`).join('')}</section></div>`;
  }
  function espoirs(){
    const y=s.youth;
@@ -123,5 +210,5 @@ const Youth=(()=>{
    <section class="panel">${headline('Meilleurs espoirs',more('academy','Centre'))}<div class="scroll"><table><tr><th>Joueur</th><th>MJ</th><th>Essais</th><th>Pts</th></tr>${s.academy.slice().sort((a,b)=>(b.espoir?.points||0)-(a.espoir?.points||0)).map(p=>`<tr data-act="player" data-id="${p.id}"><td>${esc(p.name)}</td><td>${p.espoir?.games||0}</td><td>${p.espoir?.tries||0}</td><td>${p.espoir?.points||0}</td></tr>`).join('')}</table></div></section></div>
    <section class="panel">${headline('Rencontres')}${y.played.map((games,i)=>games.filter(g=>i>=14||[g.a,g.b].includes(s.id)).map(g=>`<div class="row between ph border"><small>${i===15?'Finale':i===14?'Demi-finale':'J'+(i+1)}</small><b>${esc(club(g.a).short)}　${g.scores.join(' – ')}　${esc(club(g.b).short)}</b></div>`).join('')).reverse().join('')}</section></div>`;
  }
- return {init,seasonStart,tick,month,accept,profiles,view,espoirs};
+ return {init,seasonStart,tick,month,accept,profiles,view,espoirs,buttons,action,deadline};
 })();

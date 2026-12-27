@@ -84,6 +84,14 @@ const Match = (() => {
     }
     m.events.push({minute,side,type,text,points,playerId:p?.id??null,score:m.score.slice()});
   }
+  // Le fil désigne le voleur du ballon. Le bilan suit le camp qui perd
+  // son lancer ou son introduction, et celui qui concède la pénalité.
+  function recordLoss(m,kind,minute,side,fromPenalty=false){
+    m.incidents??={lineouts:[],scrums:[],penalties:[]};
+    const entry={minute,side};
+    if(fromPenalty)entry.fromPenalty=true;
+    m.incidents[kind].push(entry);
+  }
   function change(m,side,tactic,intensity){
     if(m.done || (side!==0 && side!==1) || !valid(plans,tactic) || !valid(speeds,intensity))return false;
     const t=teamAt(m,side);
@@ -279,6 +287,7 @@ const Match = (() => {
       const touch=choice==='touch',stat=touch?'lineouts':'scrums',target=touch?jumper(t):t.lineup[1];
       st[stat][s]++;
       if(random(m)>=d[choice]){
+        recordLoss(m,stat,minute,s,true);
         note(m,minute,1-s,touch?'lineout':'scrum',null,touch?'La défense vole le ballon sur la pénaltouche.':'Les avants renversent la mêlée choisie sur pénalité.');
         return;
       }
@@ -313,6 +322,7 @@ const Match = (() => {
       won=random(m)<clamp((kind==='scrums' ? .91:.86)+gain*.006-(wet ? .05:0),.57,.98);
       if(won)st[kind+'Won'][s]++;
       else {
+        recordLoss(m,kind,minute-1,s);
         s=1-s;
         const p=pick(m,teamAt(m,s),choices.power);
         if(p)note(m,minute-1,s,kind==='scrums'?'scrum':'lineout',p,
@@ -345,6 +355,7 @@ const Match = (() => {
     const foul=random(m)<clamp(.63+def.fouls+push*.004,.39,.83);
     if(foul){
       st.penalties[d]++;
+      recordLoss(m,'penalties',minute-1,d);
       if(random(m)<.068)sanction(m,d,minute-1);
     }
     const rush=team.tactic==='offload',wide=team.tactic==='wide',pack=close;

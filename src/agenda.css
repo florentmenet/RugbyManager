@@ -1,0 +1,43 @@
+.ag-summary {
+  display: flex;
+  align-items: stretch;
+}
+.ag-shortcut, .ag-row {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 12px;
+  padding: 13px 17px;
+  text-align: left;
+}
+.ag-shortcut {flex: 1 1 44%}
+.ag-shortcut + .ag-shortcut {flex-basis: 56%; border-left: 1px solid var(--line)}
+.ag-shortcut small {color: #c3adff; font-weight: 580; margin-bottom: 4px}
+.ag-shortcut b {font-weight: 620; overflow-wrap: anywhere}
+.ag-score {display: flex; align-items: baseline; gap: 8px; font-size: 13px}
+.ag-score b {font-size: 15px; font-weight: 730; white-space: nowrap}
+.ag-row {width: 100%; padding-inline: 5px; border-top: 1px solid var(--line)}
+.ag-row small {margin-top: 3px; overflow-wrap: anywhere}
+.ag-row > span:nth-child(2) {font-size: 12px; font-weight: 550; white-space: nowrap}
+.ag-row > svg, .ag-shortcut > svg {color: var(--accent)}
+.ag-row:hover, .ag-shortcut:hover {background: var(--raised)}
+.ag-list {line-height: 1.5}
+.ag-list h3 {margin: 16px 0 9px; font-size: 14px}
+.ag-list h3:first-child {margin-top: 0}
+.ag-list summary {color: var(--accent); font-weight: 600; padding-block: 10px}
+.ag-list p {margin: 6px 0 12px}
+.ag-urgent {color: #ffba86}
+.ag-focused {box-shadow: inset 0 0 0 2px var(--accent)}
+@media (max-width:835px) {
+  .dashboard .ag-summary {order: 1}
+}
+@media (max-width:530px) {
+  .ag-summary {flex-direction: column}
+  .ag-shortcut {padding: 12px 14px}
+  .ag-shortcut + .ag-shortcut {border: none; border-top: 1px solid var(--line)}
+  .ag-shortcut:first-child .stretch:has(.ag-score) {
+    display: flex; gap: 6px; justify-content: space-between; align-items: center; flex-wrap: wrap;
+  }
+  .ag-shortcut small {margin-bottom: 2px}
+  .ag-row {padding-inline: 0; gap: 7px}
+}

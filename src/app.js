@@ -18,8 +18,7 @@ const empty=message=>`<p class="empty">${message}</p>`;
 const headline=(title,extra='',ico='')=>`<div class="ph row between"><h2 class="row">${ico?icon(ico,18):''}${title}</h2>${extra}</div>`;
 const season=(year=s.year)=>year+' / '+String(year+1).slice(-2);
 const when=(week,kind='short',year=s.year)=>{
- const d=new Date(year,6,1);
- d.setDate(1+(6-d.getDay()+7)%7+(Math.min(52,week)-1)*7);
+ const d=Agenda.date(week,year);
  const cfg={day:'numeric',month:kind==='full'?'long':'short'};
  if(kind==='full'||kind==='date')Object.assign(cfg,{year:'numeric',weekday:kind==='full'?'long':'short'});
  return d.toLocaleDateString('fr-FR',cfg);
@@ -151,10 +150,11 @@ function mailRow(m,compact=false){
  return `<button data-act="mail" data-id="${m.id}" class="mailitem row ${m.read?'':'unread'}"><span class="metricicon ${['Formation','Match'].includes(m.section)?'mint':m.section==='Infirmerie'?'pink':''}">${icon(ico,18)}</span><span class="stretch"><small>${esc(m.section)} <span>·</span> ${when(m.week,'short',m.year)}</small><b>${esc(m.title)}</b>${compact?'':`<span class="excerpt">${esc(m.text)}</span>`}</span>${m.read?icon('chevron-right',14):'<i></i>'}</button>`;
 }
 function home(){
- const list=Sim.squad(s),available=list.filter(p=>!p.injury).length,results=tab==='past',games=Sim.fixtures(s).filter(f=>!!f.score===results),next=Sim.next(s);
+ const list=Sim.squad(s),available=list.filter(p=>!p.injury).length,results=tab==='past',fixtures=Sim.fixtures(s),games=fixtures.filter(f=>!!f.score===results),next=Sim.next(s);
  const later=results?games.reverse():games.slice(next&&games.length>1?1:0);
  return `<div class="dashboard">
  <div class="stack">${hero(next)}
+ ${Agenda.summary(fixtures)}
  <div class="metrics panel">${metric('Classement',place(rank()),'trophy','table','gold')}${metric('Disponibles',available+' / '+list.length,'users','squad','mint')}${metric('Budget',cash(s.budget),'wallet','finance')}</div>
  <section class="panel">${headline('Calendrier',tabs({soon:'À venir',past:'Résultats'},tab||'soon'))}
  ${later.slice(0,4).map(gameRow).join('')||empty('Aucun match sur cette période.')}
@@ -180,13 +180,13 @@ function playerRows(list,kind='squad',sortable=true){
  if(!list.length)return empty('Aucun joueur ne correspond à ces critères.');
  const own=kind==='squad',academy=kind==='academy',market=!own&&!academy;
  const head=(key,title)=>`<th ${sortable&&key?`data-act="sort" data-id="${key}"`:''}>${title}${sortable&&sortBy===key?(dir>0?' ↑':' ↓'):''}</th>`;
- return `<div class="scroll"><table class="players"><thead><tr>${own?head('num','N°'):''}${head('name','Joueur')}${head('position','Poste')}${head('age','Âge')}${head('rating','Gén.')}${head('pot','Potentiel')}
- ${own?head('fitness','Physique')+head('form','Forme')+head('games','MJ')+head('tries','Essais')+head('points','Pts')+(nat()?'':head('contract','Contrat')):academy?head('growth','Progression')+head('','Plan individuel'):head('club','Club')+(nat()?'':head('price','Indemnité'))+head('','Rapport')+head('','★')}</tr></thead><tbody>
+ return `<div class="scroll"><table class="players${academy?' academy-list':''}"><thead><tr>${own?head('num','N°'):''}${head('name','Joueur')}${head('position','Poste')}${head('age','Âge')}${head('rating','Gén.')}${head('pot','Potentiel')}
+ ${own?head('fitness','Physique')+head('form','Forme')+head('games','MJ')+head('tries','Essais')+head('points','Pts')+(nat()?'':head('contract','Contrat')):academy?head('growth','Progression')+head('','Plan individuel')+head('','Décision'):head('club','Club')+(nat()?'':head('price','Indemnité'))+head('','Rapport')+head('','★')}</tr></thead><tbody>
  ${list.map(p=>{const pos=s.line.indexOf(p.id)+1,delta=p.rating-p.initial;return `<tr data-act="player" data-id="${p.id}">
- ${own?`<td>${pos||'–'}</td>`:''}<td><b>${esc(p.name)}</b>${p.id===s.captain?' <em>©</em>':''}<small>${esc(country(p))}${s.strict&&!nat()?(Finance.jiff(p)?' · JIFF':' · non-JIFF'):''}${p.generated?' · Espoir '+p.generated:''}</small></td>
+ ${own?`<td>${pos||'–'}</td>`:''}<td><b>${esc(p.name)}</b>${p.id===s.captain?' <em>©</em>':''}<small>${esc(country(p))}${s.strict&&!nat()?(Finance.jiff(p)?' · JIFF':' · non-JIFF'):''}${p.generated?' · Espoir '+p.generated:''}</small>${market?Mercato.interestNote(p):''}</td>
  <td>${POS[p.pos]}</td><td>${p.age}${p.estimatedAge?'*':''}</td><td>${rating(p.rating)}${delta?` <em>+${delta}</em>`:''}</td><td class="pot">${potText(p)}</td>
  ${own?`<td>${p.injury?tag(p.injury+' sem.','pink'):p.fitness+' %'+bar(p.fitness,p.fitness<75?'#ffb36b':'var(--mint)')}</td><td>${p.form.toFixed(1)}</td><td>${p.season.games}</td><td>${p.season.tries}</td><td>${p.season.points}</td>${nat()?'':`<td>${p.age+1===p.retire?tag('Retraite','pink'):p.contract+' an'+(p.contract>1?'s':'')}</td>`}`:
- academy?`<td>${delta?'+'+delta+' · ':''}${Math.floor(p.growth*100)} %${bar(p.growth*100)}</td><td>${programs[p.training]}</td>`:
+ academy?`<td>${delta?'+'+delta+' · ':''}${Math.floor(p.growth*100)} %${bar(p.growth*100)}</td><td>${programs[p.training]}</td><td>${Youth.buttons(p)}</td>`:
  `<td>${esc(club(p.club)?.short||'Libre')}</td>${nat()?'':`<td>${cash(Sim.cost(p))}</td>`}<td>${mine(p)?'Effectif':(s.reports[p.id]||0)+' %'}</td><td>${track(p)}</td>`}
  </tr>`}).join('')}</tbody></table></div>`;
 }
@@ -202,6 +202,9 @@ function filtered(){
  if(tab==='hurt')list=list.filter(p=>p.injury);
  const {q,pos,maxAge,minRating,division,born}=filter;
  list=list.filter(p=>(!q||norm(p.name+' '+(club(p.club)?.name||'')).includes(norm(q)))&&(!pos||p.pos===pos)&&(!maxAge||p.age<=+maxAge)&&(!minRating||p.rating>=+minRating)&&(!born||p.nat===born)&&(!division||(division==='free'?!p.club:division===club(p.club)?.league)));
+ if(filter.interest&&(page==='market'||report)&&!nat()){
+   list=list.filter(p=>Business.marketInterest(s,p)===filter.interest);
+ }
  const vals=new Map(list.map(p=>[p,sortVal(p,sortBy)]));
  list.sort((a,b)=>{let x=vals.get(a),y=vals.get(b);return dir*(typeof x==='string'?x.localeCompare(y,'fr'):x-y)});
  if(offset>=list.length)offset=0;
@@ -217,11 +220,12 @@ function listPage(){
  const cList=Object.fromEntries(Object.entries(COUNTRY).sort((a,b)=>a[1].localeCompare(b[1],'fr')));
  return `<div class="stack">${report?missionStatus():''}${!roster&&!academy&&!nat()?budgetInfo():''}
  <section class="panel"><div class="ph row wrap between">${heading}${bulk||navBtn(roster?'lineup':'staff',roster?'Composition':academy?'Responsable de formation':'Recruteurs',roster?'shirt':'user-search')}</div>
- ${academy?`<div class="row wrap ph between"><span>${s.academy.length} / ${Finance.academyLimit(s)} places · ${s.prospects.length} dossiers en attente</span>${navBtn('youth','Examiner les candidatures','target','primary')}</div><p class="padtext">En juillet, examinez les six candidatures locales dans Détection. Envoyez un recruteur depuis Staff pour trouver d’autres profils. Promouvez vos espoirs avant leurs 22 ans.</p>`:''}
+ ${academy?`<div class="row wrap ph between"><span>${s.academy.length} / ${Finance.academyLimit(s)} places · ${s.prospects.length} dossiers en attente</span>${navBtn('youth','Examiner les candidatures','target','primary')}</div><p class="padtext">Envoyez un recruteur depuis Staff ou étudiez les candidatures locales dans Détection à partir de la deuxième saison. Promouvez vos espoirs avant leurs 22 ans.</p>`:''}
  ${nat()&&!roster&&!report?'<p class="padtext">Convoquez ou écartez un joueur depuis sa fiche. Groupe de 23 à 36 joueurs, renforts médicaux possibles.</p>':''}
  <div class="tools row wrap"><input id="q" placeholder="Nom ou club" aria-label="Nom ou club" value="${esc(filter.q||'')}">${sel('pos',{'':'Tous les postes',...POS},filter.pos,'Poste')}
  ${sel('maxAge',amax,filter.maxAge,'Âge maximum')}${!academy?sel('minRating',{'':'Niveau',70:'70 +',75:'75 +',80:'80 +',85:'85 +',90:'90 +'},filter.minRating,'Niveau minimum'):''}
  ${!roster&&!academy&&!nat()?sel('division',{'':'Compétition',free:'Joueurs libres',...Object.fromEntries(Object.entries(LEAGUES).filter(([id])=>s.cal.leagues.some(l=>l.id===id&&!club(l.teams[0]).national)))},filter.division,'Compétition')+sel('born',{'':'Pays',...cList},filter.born,'Pays'):''}
+ ${!roster&&!academy&&!nat()?sel('interest',{'':'Intérêt sportif',open:'Intéressés par le club',unknown:'Intérêt à vérifier',closed:'Indisponibles'},filter.interest,'Intérêt pour un transfert définitif'):''}
  ${btn('reset','Effacer','x','plain')}</div><div id="rows">${filtered()}</div></section></div>`;
 }
 function identity(p){
@@ -247,7 +251,7 @@ function profile(p){
  const a=s.academy.includes(p),us=mine(p),our=us||a,delta=p.pot-p.lastPot;
  const projection=potText(p);
  const helper=us?forecast(p):a?'L’estimation se précise chaque semaine. La qualité du responsable influe sur la progression.':'Une mission individuelle affine cette estimation. Couverture du rapport de '+(s.reports[p.id]||0)+' %.';
- const offer=nat()?Sim.eligible(p,team())?btn('call',us?'Écarter du groupe':'Convoquer','users','primary',p.id):tag('Non sélectionnable'):a?btn('promote','Promouvoir · '+cash(p.wage)+'/an','arrow-up-right','primary',p.id):btn('deal',us?'Prolonger':'Négocier','hand-coins','primary',p.id);
+ const offer=nat()?Sim.eligible(p,team())?btn('call',us?'Écarter du groupe':'Convoquer','users','primary',p.id):tag('Non sélectionnable'):a?Youth.buttons(p):Mercato.dealButton(p);
  return `${identity(p)}
  <div class="cells">${cell('Général',rating(p.rating))}${cell('Potentiel',`<span class="pot">${projection}${our&&delta?' ('+signed(delta)+')':''}</span>`)}${cell('Forme',p.form.toFixed(1)+'/10')}${cell('Physique',p.injury?'<span class="negative">'+p.injury+' sem.</span>':p.fitness+' %')}</div>
  <div class="block"><div class="row between"><b>Développement</b>${our?tag('+'+(p.rating-p.initial)+' cette saison','mint'):''}</div>
@@ -387,7 +391,7 @@ function settings(){
  openModal('Ma carrière',`<div class="row">${badge(team(),49)}<div><h2>${esc(s.manager)}</h2><p>${esc(team().name)} · ${season()}</p></div></div><div class="block stack">
  ${btn('save','Sauvegarder dans ce navigateur','save','primary')}${btn('export','Exporter la carrière (.json)','download')}${btn('import','Importer une carrière','upload')}${btn('new','Nouvelle carrière','circle-plus')}</div>
  ${Vault.view()}<p>La sauvegarde automatique utilise ce navigateur. Exportez un fichier avant de changer d’appareil ou de commencer une nouvelle partie.</p>
- <details><summary>Règles et sources · Version 2.2</summary><p>La partie de découverte démarre à Toulouse après cinq journées simulées. « Nouvelle carrière » repart au premier samedi de juillet. Continuez jusqu’au prochain match, jouez-le en direct ou utilisez le menu de simulation. Une saison compte 52 semaines. Le champion de Pro D2 remplace le 14ᵉ du Top 14. Le finaliste battu reçoit le 13ᵉ en barrage. Le même principe relie Nationale et Pro D2.</p>
+ <details><summary>Règles et sources · Version 2.3</summary><p>La partie de découverte démarre à Toulouse après cinq journées simulées. « Nouvelle carrière » repart au premier samedi de juillet. Continuez jusqu’au prochain match, jouez-le en direct ou utilisez le menu de simulation. Une saison compte 52 semaines. Le champion de Pro D2 remplace le 14ᵉ du Top 14. Le finaliste battu reçoit le 13ᵉ en barrage. Le même principe relie Nationale et Pro D2.</p>
  <p>Le potentiel sur 99 est réévalué en juillet. Minutes, âge et forme font varier la projection. Le staff réduit l’incertitude et accompagne les espoirs. Les retraites interviennent de 38 à 42 ans.</p><p>Effectifs 2026 et 2026–27 issus de It’s Rugby, Japan Rugby League One et Wikipédia. Les données signalées par * sont estimées. Les contrats, notes, budgets, calendriers, sélections et blessures sont simulés. Les joueurs générés sont signalés. Détails et crédits dans le dossier source.</p></details>`);Vault.opened();
 }
 function searchModal(){
@@ -406,7 +410,7 @@ function showGame(week){
  if(!f)return;
  if(f.score){
   if(!f.details?.events||!f.details?.stats)return openModal('Bilan · '+when(f.week,'date'),`<p>${comp(f)} · ${esc(f.venue||club(f.home).stadium)}</p><h2>${esc(club(f.home).short)} ${f.score.join(' – ')} ${esc(club(f.away).short)}</h2><p>Essais · ${f.tries.join(' – ')}. Le détail de cette rencontre antérieure à votre arrivée est indisponible.</p>`);
-  openModal('Bilan · '+when(f.week,'date'),Live.view({...f.details,venue:f.venue,neutral:f.neutral,cup:f.cup,stage:f.stage,score:f.score,tries:f.tries,home:club(f.home),away:club(f.away),done:true,minute:80,shootout:f.shootout},true),true);
+  openModal('Bilan · '+when(f.week,'date'),Live.view({...f.details,venue:f.venue,neutral:f.neutral,cup:f.cup,stage:f.stage,round:f.round,derby:Office.derby(s,f),score:f.score,tries:f.tries,home:club(f.home),away:club(f.away),done:true,minute:80,shootout:f.shootout},true),true);
  }else{
   openModal(when(f.week,'full'),`<div class="row identity">${badge(vs(f),56)}<div><h2>${esc(vs(f).name)}</h2><p>${comp(f)} · ${esc(f.venue||club(f.home).stadium)}</p>${form(vs(f).id)}</div></div><p>${club(vs(f).id).temporary?'Sélection en tournée':place(rank(vs(f).id))+' au classement'} · ${f.home===s.id?'Domicile':'Extérieur'}</p><div class="modalfoot row wrap">${btn('team','Voir le groupe','users','',vs(f).id)}${navBtn('lineup','Composition','shirt')}${f===Sim.next(s)?btn('continue','Aller au match','play','primary'):''}</div>`);
  }
@@ -432,7 +436,9 @@ function checkPayroll(){
 }
 function nextSeason(){
  const h=Sim.recap(s);
+ const closing=Agenda.decisions(s).filter(a=>a.type==='academy'||a.type==='negotiation');
  confirmBox('Passer en juillet '+(s.year+1),`<p>Votre saison se termine à la ${h.rank===1?'première':h.rank+'e'} place de la phase régulière. Champion · ${esc(club(h.champion)?.name)}.</p>
+ ${Agenda.warning(closing)}
  ${divisions(Rules.outcomes(s),true)}${!nat()&&Finance.saved(s)?`<p>Versement prévu dans la réserve du club · ${cash(Finance.saved(s))}.</p>`:''}<p>Retraites · ${esc(h.retirees.join(', ')||'Aucune')}</p>${!nat()?`<p>Sans prolongation, ces joueurs quitteront le club. ${esc(h.expired.join(', ')||'Aucun joueur concerné.')}</p>${btn('expiry','Gérer les fins de contrat','clipboard-pen')}`:''}<p>Le potentiel de chaque joueur sera réévalué.</p>`,'newseason','','Saison suivante');
 }
 function finish(msg=''){
@@ -442,21 +448,35 @@ function operation(error,msg){
  if(error)return toast(error);
  finish(msg);
 }
-function advance(until=0){
+function stopAtBarrage(){
+ const access=s.cal.cross.find(f=>f.access&&!f.score&&f.week===s.week&&[f.home,f.away].includes(Office.host(s)));
+ if(!access)return false;
+ if(nat()&&s.alt)Office.swap(s);
+ save();go('home');toast('Barrage d’accession à jouer. Simulez une semaine pour le déléguer.');
+ return true;
+}
+function advance(until=0,confirmed=false){
  if(s.coach.fired){go('career');return toast('Choisissez votre prochain poste.')}
  if(s.week===53){if(nat()&&s.alt){Office.swap(s);save();go('history')}return nextSeason();}
+ const long=until>s.week+1;
+ if(long&&stopAtBarrage())return;
+ if(!confirmed&&Agenda.guard(until))return;
  closeModal();menu=false;mobile=false;
- busy=true;$('#overlay').innerHTML=`<div class="modalbg"><div class="panel pad row">${icon('calendar-clock',24)}Simulation en cours…</div></div>`;
+ busy=true;$('#overlay').innerHTML=`<div class="modalbg simulation"><div class="panel pad row">${icon('calendar-clock',24)}Simulation en cours…</div></div>`;
  setTimeout(()=>{
   try{
-   const start=s.week,report=s.ylog[0];
+   const report=s.ylog[0];
+   const pendingOffers=new Set(s.deals);
    while(s.week<53&&(until?s.week<until:Sim.next(s)?.week!==s.week)){
     if(!until&&s.alt&&Sim.fixtures(s,s.alt.id).some(f=>!f.score&&f.week===s.week)){Office.swap(s);break}
     if(!Sim.tick(s))break;
-    const access=s.cal.cross.find(f=>f.access&&!f.score&&f.week===s.week&&[f.home,f.away].includes(Office.host(s)));
-    if(access&&until>start+1){
-     if(nat()&&s.alt)Office.swap(s);
-     save();go('home');toast('Barrage d’accession à jouer. Simulez une semaine pour le déléguer.');return;
+    if(long&&stopAtBarrage())return;
+    const newOffers=until?[]:s.deals.filter(offer=>!pendingOffers.has(offer)&&Agenda.actionable(s,offer));
+    if(newOffers.length){
+     save();
+     go('home');
+     Agenda.monthly(newOffers,s.ylog[0]!==report);
+     return;
     }
     if(!until&&s.ylog[0]!==report){
      go('youth');save();toast('Nouveau rapport de détection. Choisissez les jeunes à inviter.');return;
@@ -464,13 +484,16 @@ function advance(until=0){
    }
    if(!until&&s.week<=52){const problem=Finance.check(s);if(problem){save();go('lineup');toast(problem);return}Sim.start(s)}
    save();go(s.week===53?'history':'home');
-  }finally{busy=false;closeModal()}
+  }finally{
+   busy=false;
+   if($('#overlay .simulation'))closeModal();
+  }
  },20);
 }
 let pending;
 function handle(act,d){
  const id=d.id,p=player(id);
- if(Relations.action(act,d)||Coaching.action(act,d)||Live.action(act,d)||Lineup.action(act,d)||Cups.action(act,d)||Finance.action(act,d)||Sport.action(act,d)||Mercato.action(act,d)||Vault.action(act,d)||Desk.action(act,id))return;
+ if(Youth.action(act,d)||Relations.action(act,d)||Coaching.action(act,d)||Live.action(act,d)||Lineup.action(act,d)||Cups.action(act,d)||Finance.action(act,d)||Sport.action(act,d)||Mercato.action(act,d)||Vault.action(act,d)||Desk.action(act,id))return;
  switch(act){
  case 'go':return go(d.page);
  case 'close':return closeModal();
@@ -500,11 +523,14 @@ function handle(act,d){
     const list=(club(id).temporary?Sim.all(s).filter(q=>q.eligible&&['ENG','IRL','WAL','SCO'].includes(q.nat)):Sim.pool(s,club(id))).sort((a,b)=>b.rating-a.rating);
     return openModal(club(id).name,Economy.dossier(club(id),list)+playerRows(list,'market',false),true);
  }
+ case 'agenda':return Agenda.monthly();
+ case 'agenda-item':return Agenda.openItem(d);
+ case 'agenda-proceed':return advance(Number(id),true);
  case 'continue':return advance();
  case 'week':return advance(s.week+1);
  case 'month':return advance(s.week+4);
- case 'end':return confirmBox('Simuler jusqu’en juin',`<p>Le staff jouera les matchs restants et s’arrêtera avant un éventuel barrage d’accession de votre club. Vous pourrez renouveler les contrats avant juillet.</p>${s.prospects.length||s.jobs.concat(s.alt?.jobs||[]).some(j=>j.youth)?'<p>La simulation longue laisse passer les rapports mensuels. Certains dossiers de jeunes pourront expirer. Utilisez « Continuer » pour examiner chaque rapport.</p>':''}`,'simend','','Simuler');
- case 'simend':return advance(53);
+ case 'end':return confirmBox('Simuler jusqu’en juin',`<p>Le staff jouera les matchs restants et s’arrêtera avant un éventuel barrage d’accession de votre club. Vous pourrez renouveler les contrats avant juillet. Les offres reçues pendant la simulation seront laissées sans réponse.</p>${Agenda.warning(Agenda.expiring(s,53))}${s.prospects.length||s.jobs.concat(s.alt?.jobs||[]).some(j=>j.youth)?'<p>La simulation longue laisse passer les rapports mensuels. Certains dossiers de jeunes pourront expirer. Utilisez « Continuer » pour examiner chaque rapport.</p>':''}`,'simend','','Simuler');
+ case 'simend':return stopAtBarrage()||advance(53,true);
  case 'season':return advance();
  case 'newseason':Sim.newSeason(s);save();return go(s.coach.fired?'career':'home');
  case 'expiry':go('squad');tab='end';return render();
@@ -537,11 +563,11 @@ function handle(act,d){
     }
     Sim.plan(s);return finish('Groupe mis à jour.');
  }
- case 'promote':return operation(Sim.promote(s,p),'Premier contrat signé !');
  case 'deal':return openModal(mine(p)?'Prolongation' :'Offre de contrat',Mercato.deal(p));
  case 'sellask':return confirmBox('Céder le joueur',identity(p)+`<p>Une offre de ${cash(Math.round(Sim.cost(p)*.77))} est disponible. La transaction est immédiate.</p>`,'sell',id,'Accepter');
  case 'sell':return operation(Sim.sell(s,p),'Transfert conclu.');
  case 'observe':{
+    if(s.jobs.some(job=>job.player===id))return toast('Observation déjà en cours.');
     const free=s.scouts.filter(a=>!s.jobs.some(j=>j.staff===a.id)).sort((a,b)=>b.quality-a.quality);
     if(!free.length)return toast('Les deux recruteurs sont déjà en mission.');
     return operation(Sim.scout(s,free[0].id,{player:id}),'Rapport attendu dans une semaine.');
@@ -576,7 +602,7 @@ document.addEventListener('change',async e=>{
  const el=e.target,id=el.id,value=el.value;
  if(Lineup.change(el)||Sport.change(el)||Finance.change(el)||Cups.change(el))return;
  if(el.classList.contains('renew')&&$('#renewtotal'))return checkPayroll();
- if(['pos','maxAge','minRating','division','born'].includes(id)){filter[id]=value;offset=0;$('#rows').innerHTML=filtered()}
+ if(['pos','maxAge','minRating','division','born','interest'].includes(id)){filter[id]=value;offset=0;$('#rows').innerHTML=filtered()}
  if(['training','tactic','intensity'].includes(id)){s[id]=value;save();render()}
  if(id==='individual'){player(current).training=value;save();render();toast('Programme mis à jour.')}
  if(id==='pickleague'){$('#clubgrid').innerHTML=newClubs(value);$('.createbox').hidden=!!NATIONAL.find(t=>t.league===value)}

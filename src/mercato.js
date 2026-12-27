@@ -4,6 +4,24 @@ const Mercato=(()=>{
   const mood=p=>tag('Moral '+(p.morale??70)+'/100',(p.morale??70)>=70?'mint':p.morale<50?'pink':'');
   const currentBid=p=>(s.deals||[]).find(d=>d.id===p.id&&d.end>Business.day(s)&&d.from===p.club);
   const canBorrow=p=>p.club&&p.club!==s.id&&!p.loan&&p.age<=25&&p.season.minutes<=650&&!Business.unavailable(s,p,true)&&s.week<53;
+  function interestLabel(p,interest){
+    if(interest==='open')return 'Intéressé par le club';
+    if(interest==='unknown')return 'Intérêt à vérifier';
+    if(p.loan)return 'Déjà prêté';
+    if(p.blocked===s.id&&p.until>Business.day(s))return 'Discussions suspendues';
+    if(canBorrow(p))return 'Prêt seulement';
+    return 'Projet refusé';
+  }
+  function interestNote(p){
+    const interest=Business.marketInterest(s,p);
+    if(!interest)return '';
+    const tip=interest==='closed'?` title="${esc(Business.unavailable(s,p))}"`:'';
+    return `<small class="mc-interest mc-${interest}"${tip}>${interestLabel(p,interest)}</small>`;
+  }
+  function dealButton(p){
+    if(Business.marketInterest(s,p)==='closed')return '';
+    return btn('deal',p.club===s.id?'Prolonger':'Négocier','hand-coins','primary',p.id);
+  }
   const check=(id,label,checked)=>`<label class="row"><input class="renew" type="checkbox" id="${id}" ${checked?'checked':''}>${label}</label>`;
   const person=p=>`<button class="row stretch" data-act="player" data-id="${p.id}">${rating(p.rating)}<span><b>${esc(p.name)}</b><small>${POS[p.pos]} · ${p.age} ans</small></span></button>`;
   function loanInfo(p){
@@ -21,10 +39,16 @@ const Mercato=(()=>{
     if(p.club===s.id)return `<div class="block">${status(p)}
       ${p.loan?loanInfo(p):''}
       ${Relations.button(p)}</div>`;
-    const err=Business.unavailable(s,p),r=currentBid(p);
-    return `<div class="block"><div class="row between wrap">${tag(err?'Accord indisponible':'Ouvert aux discussions',err?'pink':'mint')}
+    const interest=Business.marketInterest(s,p),r=currentBid(p);
+    const waiting=s.jobs.some(job=>job.player===p.id);
+    let info=Business.unavailable(s,p);
+    if(interest==='unknown'){
+      info=waiting?'Observation en cours. Rapport attendu dans une semaine.':'Envoyez un recruteur pour vérifier son intérêt en une semaine ou négociez directement.';
+    }
+    const color={closed:'pink',open:'mint',unknown:''};
+    return `<div class="block"><div class="row between wrap">${tag(interestLabel(p,interest),color[interest])}
       ${canBorrow(p)?btn('mc-borrow','Demander un prêt','arrow-left-right','',p.id):''}</div>
-      ${err?`<p>${esc(err)}</p>`:''}
+      ${info?`<p>${esc(info)}</p>`:''}
       ${r?`<p>${esc(s.teams[r.to]?.short)} a proposé ${cash(r.fee)}. Réponse attendue dans ${r.end-Business.day(s)} semaines.</p>`:''}</div>`;
   }
   function afterOffer(p,o){
@@ -98,9 +122,12 @@ const Mercato=(()=>{
   function offers(d){
     const p=s.players[d.id],t=s.teams[d.to],ours=d.type==='bid';
     const label=d.request?(d.request===d.fee?'Votre prix accepté':d.fee===d.initial?'Offre maintenue':'Dernier prix'):ours?'Offre reçue':'Concurrence';
-    return `<div class="ph border row wrap mc-offer">${person(p)}<div class="row">${badge(t,30)}<span><b>${esc(t.short)} · ${num(d.fee)} k€</b><small>${label} · ${d.end-Business.day(s)} sem.</small>
+    const actions=ours
+      ?btn('mc-refuse','Refuser','x','',p.id)+(d.request?'':btn('mc-counter','Négocier','hand-coins','',p.id))+btn('mc-accept','Accepter','check','primary',p.id)
+      :Business.unavailable(s,p)?interestNote(p):btn('deal','Surenchérir','hand-coins','',p.id);
+    return `<div class="ph border row wrap mc-offer" data-offer="${esc(p.id)}">${person(p)}<div class="row">${badge(t,30)}<span><b>${esc(t.short)} · ${num(d.fee)} k€</b><small>${label} · ${d.end-Business.day(s)} sem.</small>
       ${d.request?`<small>Offre initiale ${num(d.initial)} k€ · Demande ${num(d.request)} k€</small>`:''}</span></div>
-      <div class="row wrap">${ours?btn('mc-refuse','Refuser','x','',p.id)+(d.request?'':btn('mc-counter','Négocier','hand-coins','',p.id))+btn('mc-accept','Accepter','check','primary',p.id):btn('deal','Surenchérir','hand-coins','',p.id)}</div></div>`;
+      <div class="row wrap">${actions}</div></div>`;
   }
   function pending(){
     const open=Sim.all(s).filter(p=>Business.negotiation(s,p)&&!Business.unavailable(s,p));
@@ -150,5 +177,5 @@ const Mercato=(()=>{
     }
     return true;
   }
-  return {view,profile,deal,terms,action};
+  return {view,profile,deal,terms,action,interestNote,dealButton};
 })();

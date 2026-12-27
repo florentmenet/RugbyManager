@@ -1,4 +1,4 @@
-# Rugby Manager · Version 2.2
+# Rugby Manager · Version 2.3
 
 Dirige un club ou une sélection de rugby à XV, construis ton effectif et dispute autant de saisons que tu veux. Tu peux aussi cumuler les deux fonctions en cours de carrière.
 
@@ -10,7 +10,17 @@ Ouvre `RugbyManager.html` dans un navigateur récent. Il contient les effectifs,
 
 [Direction](docs/direction.png) · [Infrastructures](docs/infrastructures.png) · [Dossiers des jeunes](docs/detection.png) · [Barrage d’accession](docs/barrage.png)
 
-## Ce qui change en 2.2
+## Ce qui change en 2.3
+
+- Dans le **Centre de formation**, tu peux de nouveau ouvrir la fiche de chaque espoir, le promouvoir ou le libérer. Les deux actions sont aussi accessibles dans la liste. Avant de signer, vérifie le salaire et la marge qui te restera.
+- Dans **Détection**, compare les deux derniers rapports sur un jeune. Tu vois les estimations de niveau et de potentiel à chaque date, ainsi que la date limite pour l’inviter.
+- Dans **Transferts** et **Supervision**, filtre les joueurs selon leur intérêt pour un transfert définitif. La fiche précise le motif d’un refus et indique si un prêt reste possible.
+- Sur le tableau de bord, ouvre **Dernier match** et déplie les touches perdues, les mêlées perdues ou les pénalités concédées. Le bilan indique la minute et l’équipe concernée pour chaque action enregistrée.
+- La **Feuille de route** réunit les décisions, les rapports et les matchs du mois. Clique sur une échéance pour ouvrir le dossier. Avant de passer une date limite, tu peux traiter le dossier ou choisir de continuer quand même.
+
+**Continuer** s’arrête à l’arrivée d’une offre sur laquelle tu peux agir ou d’un rapport de détection. Les simulations de quatre semaines ou jusqu’en juin délèguent les matchs au staff. Les dossiers déjà ouverts qui risquent d’expirer sont signalés avant le départ. Des offres reçues en cours de simulation peuvent rester sans réponse. Un barrage d’accession interrompt la simulation longue, y compris si tu reprends une partie le jour du barrage.
+
+## Fonctions de la version 2.2
 
 - **Direction**. Choisis un engagement sur quatre matchs. Pour miser sur la relève, donne par exemple 320 minutes cumulées aux joueurs de 23 ans ou moins. Le conseil évalue tes résultats chaque trimestre et reçoit une demande par semestre.
 - **Offres et vestiaire**. Discute du rôle d’un joueur et retrouve les promesses à tenir dans Direction. Une blessure ou une mobilisation en sélection suspend le décompte des rencontres disponibles.
@@ -42,10 +52,12 @@ Le plafond salarial gagne chaque saison une marge égale à **6 % du plafond de 
 **Tu viens de perdre la finale de Pro D2 dans la version 1 ?** Exporte ta sauvegarde avant de passer à la saison suivante. La version 2 rétablit le barrage manquant si la carrière est encore dans la saison de la finale. Elle ne modifie pas les saisons déjà archivées.
 
 1. Dans l’ancien jeu, clique sur la disquette puis sur **Exporter la carrière (.json)**. Garde ce fichier comme copie de secours.
-2. Ouvre la version 2.2, clique sur la disquette puis sur **Importer une carrière**. Choisis ton fichier et vérifie le club et la saison avant de confirmer.
+2. Ouvre la version 2.3, clique sur la disquette puis sur **Importer une carrière**. Choisis ton fichier et vérifie le club et la saison avant de confirmer.
 3. Consulte **Calendrier** pour retrouver ton prochain match. La saison importée conserve son calendrier, avec le barrage éventuel. Les nouvelles divisions et coupes arrivent au changement de saison.
 
-Pour une partie importée de la version 2.1, le nouveau suivi des flux financiers commence à la date de reprise.
+Les parties de la version 2.2 restent compatibles. Les anciens bilans conservent leurs totaux. Le détail des minutes est disponible pour les actions jouées en 2.3. Pour les dossiers de détection déjà ouverts, la comparaison apparaît à la prochaine observation.
+
+Pour une partie importée de la version 2.1, le suivi des flux financiers commence à la date de reprise.
 
 Le jeu enregistre automatiquement ta progression dans le navigateur. Dans **Ma carrière**, tu disposes aussi de cinq emplacements. **Épingler** conserve une copie à une date précise. **Synchroniser** met à jour un emplacement à mesure que tu joues. Exporte régulièrement un fichier JSON, surtout avant de déplacer le jeu, de changer de navigateur ou d’effacer les données locales.
 

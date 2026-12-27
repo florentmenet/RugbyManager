@@ -29,6 +29,14 @@ const Business=(()=>{
    const req=needs(s,p);
    return req.europe?'Il veut disputer la Champions Cup.':req.home?'Il souhaite rentrer dans son pays.':'';
  }
+ // L'intérêt concerne un transfert définitif. Un refus est connu dès la recherche.
+ // Les autres joueurs sous contrat long doivent être observés ou contactés.
+ function marketInterest(s,p){
+   if(p.club===s.id||Sim.team(s).national)return '';
+   if(unavailable(s,p))return 'closed';
+   if(!p.club||p.contract===1||p.exit||s.reports[p.id]||negotiation(s,p))return 'open';
+   return 'unknown';
+ }
  function refusal(s,p,c){
    const reason=unavailable(s,p);if(reason)return reason;
    const req=needs(s,p);
@@ -241,5 +249,5 @@ const Business=(()=>{
       c.start=day(s);c.games=0;
     }
  }
- return {profile,salaryFloor,negotiation,seller,proposal,counterSale,interest,lower,limit,rep,needs,unavailable,refusal,sign,bid,loan,redeem,week,send,close,roles,day};
+ return {profile,salaryFloor,negotiation,seller,proposal,counterSale,interest,marketInterest,lower,limit,rep,needs,unavailable,refusal,sign,bid,loan,redeem,week,send,close,roles,day};
 })();

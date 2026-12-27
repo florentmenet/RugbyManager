@@ -246,12 +246,25 @@ const Sim=(()=>{
    }
    s.jobs=s.jobs.filter(j=>j.remaining>0);
  }
+ function academyMember(s,p){
+   return p&&!team(s).national&&s.academy.includes(p)&&!s.players[p.id];
+ }
  function promote(s,p){
-   if(!s.academy.includes(p))return 'Joueur introuvable.';
+   if(!academyMember(s,p))return 'Ce joueur ne fait plus partie du centre.';
    if(wages(s)+p.wage>s.cap)return 'Plafond salarial atteint.';
    s.academy=s.academy.filter(a=>a!==p);
    p.school=s.id;p.club=s.id;p.contract=3;s.players[p.id]=p;
    notify(s,'Formation',p.name+' passe professionnel','Le joueur a signé pour trois saisons. Pensez à lui accorder du temps de jeu.','squad');
+   return '';
+ }
+ function release(s,p){
+   if(!academyMember(s,p))return 'Ce joueur ne fait plus partie du centre.';
+   s.academy=s.academy.filter(a=>a!==p);
+   p.club='';
+   p.contract=0;
+   p.training='auto';
+   s.players[p.id]=p;
+   notify(s,'Formation',p.name+' quitte le centre','Le joueur est désormais libre de signer dans un autre club.','market');
    return '';
  }
  function range(s,p){
@@ -339,7 +352,10 @@ const Sim=(()=>{
    Office.result(s,f,m);
    if(ours||second){
      if(ours)s.last=m;
-     f.details={stats:m.stats,events:m.events.filter(e=>e.points||['yellow','red','shootout','tactic','speech'].includes(e.type)),weather:m.weather};
+     f.details={
+       stats:m.stats,weather:m.weather,incidents:m.incidents,
+       events:m.events.filter(e=>e.points||['yellow','red','shootout','tactic','speech','extra'].includes(e.type))
+     };
    }
  }
  function train(s,p,academy=false){
@@ -512,5 +528,5 @@ const Sim=(()=>{
    return true;
  }
  return {addPlayers,rand,int,pick,junior,makeAcademy,staff,vacancies,cash,create,team,squad,pool,all,eligible,league,fixtures,next,plan,ensure,start,tick,newSeason,rebuild,recap,
-  transfer,promote,sell,scout,range,hire,value,cost,pay,wages,optimal,protect,notify};
+  transfer,promote,release,sell,scout,range,hire,value,cost,pay,wages,optimal,protect,notify};
 })();

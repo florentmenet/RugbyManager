@@ -88,6 +88,24 @@
 .lv-meter{height:3px;border-radius:3px;background:var(--mint)}
 .lv-meter i{background:#a682fc}
 .lv-meter.lv-blank{background:var(--line)}
+.lv-stats .lv-summary{
+  min-height:38px;margin:6px 0 0;padding-inline:8px;
+  grid-template-columns:32px 1fr 32px;border-radius:7px;background:#ffffff06;
+}
+.lv-review .lv-summary{
+  cursor:pointer;color:#e3d8ff;background:var(--lv-soft);font-weight:600;list-style:none;
+}
+.lv-summary::-webkit-details-marker{display:none}
+.lv-review .lv-summary:hover,.lv-review[open] .lv-summary{background:#a682fc36}
+.lv-review .lv-summary:focus-visible{outline:2px solid var(--mint)}
+.lv-summary span{display:inline-flex;align-items:center;justify-content:center;gap:4px}
+.lv-summary svg{flex-shrink:0}
+.lv-review[open] .lv-summary svg{transform:rotate(180deg)}
+.lv-incidents{margin-bottom:6px;padding:0 6px;font-size:12px}
+.lv-period{display:flex;justify-content:space-between;gap:4px;color:#d9ceff;padding:12px 0 5px}
+.lv-incident{display:grid;grid-template-columns:28px 34px 1fr;gap:6px;color:var(--lv-gray);padding:7px 0;border-top:1px solid var(--line)}
+.lv-incident b{color:#fff;font-size:11px}
+.lv-incomplete{font-size:12px;color:var(--lv-gray);margin:10px 0 0}
 .lv-pitch{
   position:relative;flex:1 0 var(--lv-height);border-radius:9px;overflow:hidden;margin:12px 12px 0;
   background:repeating-linear-gradient(0deg,#ffffff06,#ffffff06 10%,transparent 10%,transparent 20%),radial-gradient(ellipse at 50% 20%,#235751,#153635);
