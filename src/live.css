@@ -166,3 +166,22 @@
   .lv-options{max-height:none}
 }
 @media (prefers-reduced-motion:reduce){.lv-playing:before{animation:none}}
+.lv-root .lv-decision {margin:14px 0;padding:16px 18px;display:grid;gap:12px;background:linear-gradient(112deg,#30244c,#211d35);border-color:#765bb6}
+.lv-decision h2{color:#f8f6ff}
+.lv-decision .row span{display:inline-flex;align-items:center;gap:7px;color:#d9cef5;font-size:12px}
+.lv-decision-buttons{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.lv-decision-buttons .btn{flex-direction:column;align-items:start;gap:4px;padding:12px 14px;white-space:normal;text-align:left;background:#29263e}
+.lv-decision-buttons .btn:hover{border-color:#c5abff;background:#453a68}
+.lv-decision-buttons strong{font-size:13px;font-weight:680;line-height:1.35}
+.lv-decision-buttons span{font-size:12px;font-weight:460;color:#dad2f8}
+.lv-decision-buttons .primary{background:#7749ea}
+.lv-decision-buttons .primary span{color:white}
+.lv-options{overflow-y:auto;scrollbar-width:thin}
+.lv-options>*{flex-shrink:0}
+.lv-options .lv-chip{white-space:normal;overflow-wrap:anywhere}
+@container lv (max-width:750px){
+  .lv-decision-buttons{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .lv-root .lv-decision{padding:10px;gap:10px}
+  .lv-decision-buttons .btn{padding:9px}
+  .lv-decision-buttons strong{font-size:12px}
+}

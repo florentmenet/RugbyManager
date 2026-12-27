@@ -29,7 +29,7 @@ function badge(team, size = 32) {
     'M50 3 83 11 94 28 87 69 50 97 13 69 6 28 17 11Z'
   ];
   // Silhouette, emblème et motif du champ bas.
-  const key = team?.national ? 'N'+letters : letters;
+  const key = team?.custom ? 'CUSTOM' : team?.national ? 'N'+letters : letters;
   const codes = {
     ST:'0x0',SP:'4m3',LOU:'3w2',MHR:'2m1',UBB:'1v4',RCT:'4l0',AB:'2s5',ASM:'7m1',SR:'0t3',SFP:'5z0',R92:'1r5',CO:'6x1',USAP:'4x4',RCV:'3s5',
     OYO:'1m3',PR:'7s2',FCG:'0m2',VRDR:'2c1',CAB:'4l4',SACA:'5m5',SAXV:'6r0',SUA:'7t3',BO:'2x4',USM:'4t1',USD:'5c3',SN:'6e2',COL:'2e3',RCN:'3l1',USON:'4c3',ASBH:'0s4',
@@ -39,7 +39,7 @@ function badge(team, size = 32) {
     SWK:'3w1',SBR:'0m5',KUB:'5l3',UDR:'2d2',TOY:'4z1',TSG:'7c2',BRT:'4w1',KOB:'0t4',YCE:'3e1',BLM:'5w0',HON:'1z3',DYN:'2m3',
     NFRA:'4r2',NENG:'1r0',NWAL:'3l2',NSCO:'0x3',NIRL:'4c0',NITA:'2t4',NARG:'1m5',NRSA:'7e3',NNZL:'5e2',NAUS:'0c2',NJPN:'2r0',NFJI:'3s5'
   };
-  const code=Object.hasOwn(codes,key)?codes[key]:'0c2', contour=shapes[+code[0]];
+  const code=team?.custom&&/^[0-7][cmezstld][0-5]$/.test(team.crest)?team.crest:Object.hasOwn(codes,key)?codes[key]:'0c2', contour=shapes[+code[0]];
   const shell=(scale,fill,attr='')=>group('translate(50 50) scale('+scale+') translate(-50 -50)',path(contour,fill,attr));
   const outer=team?.national?gold:'#f5f7fc';
   let art=shell(1,outer,'stroke="#111727" stroke-width="2"')+shell(.944,ink)+shell(.902,b)+shell(.835,a);

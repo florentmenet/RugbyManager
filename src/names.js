@@ -4,6 +4,14 @@
  * Chaque pays contient deux listes indépendantes [prénoms, patronymes].
  */
 const NAME_BANK = {
+  SUI: [
+    'Luca|Noah|Louis|Marco|Raphaël|Florian|Marc|Matteo|Léo|Sacha|Yann|Jonas|Jan|Samuel|Nils|Elias|Reto|Nico|David|Sandro|Théo|Julien|Diego|Loïc|Gaël|Simon|Léon|Adrian|Alain|Arnaud'.split('|'),
+    'Müller|Meier|Schmid|Keller|Weber|Schneider|Roth|Fischer|Favre|Martin|Dubois|Blanc|Moret|Rochat|Girard|Meyer|Bianchi|Bernasconi|Rossi|Kunz|Schmidlin|Perrin|Monnier|Dufour|Berger|Perret|Moser|Wyss|Steiner|Frei'.split('|')
+  ],
+  MON: [
+    'Louis|Gabriel|Arthur|Andrea|Charles|Lorenzo|Enzo|Thomas|Pierre|Nicolas|Quentin|Lucas|Mattéo|Hugo|Baptiste|Axel|Paul|Léo|Émile|Jean|Raphaël|Julien|Édouard|Théo|Romain|Victor'.split('|'),
+    'Rossi|Ferrari|Roux|Costa|Blanc|Moretti|Pastor|Martin|Bernard|Durand|Michel|Rinaldi|Lorenzi|Petit|Fontana|Aubert|Bertolini|Colombo|Leroy|Brun|Fabre|Martini|Roche|Garnier|Simon|Bianchi'.split('|')
+  ],
   FRA: [
     'Louis|Gabriel|Arthur|Nathan|Éliott|Léon|Hugo|Nolan|Noah|Mathis|Jules|Alexis|Martin|Maxence|Valentin|Paul|Léo|Raphaël|Maël|Antoine|Tom|Clément|Quentin|Enzo|Romain|Antton|Andoni|Iban|Eneko|Gorka|Baptiste|Achille|Matéo|Sacha|Damien|Mathieu|Lucas|Félix|Robin|Yanis|Ibrahim|Adem|Ismaël|Sofiane|Malo|Tanguy|Bastien|Gaël|Pierre|Evan|Victor|Noé|Nino|Naël|Amadou|Timothé|Esteban|Diego|Lilian|Ethan|Simon|Léandre|Gaspard|Axel|Rémi|Théo|Luka|Lenny|Dorian|Mickaël|Pierre-Louis|Jean-Baptiste|Mohamed|Sébastien|Thomas|Émile|Charles|Kylian|Maxime|Lucien|Tiago|Julien|Édouard|Nicolas|Thibault|Corentin|Antonin|Rémy|Timéo|Benjamin|Isaac|Adrien|Oscar|Marc|Samuel|Aymeric|Gabin|Henri|Élie|Marceau'.split('|'),
     'Barrau|Dumas|Lacombe|Delmas|Larrieu|Da Silva|Monteil|Martin|Lopez|Dubois|Bernard|Blanc|Morin|Moreau|Renaud|Roux|Lefèvre|Faure|Guérin|Petit|Robert|Lambert|García|Roussel|Giraud|Belin|Cazorla|Marques|Fourcade|Doumbia|Rivière|Perrin|Brun|Bouchet|Diarra|Carrière|Masson|Lefebvre|Roland|Dufour|Pujol|Vidal|Buisson|Moulin|Delpech|Tournier|Barbier|Marchand|Chevalier|Pasquier|Roche|Marty|Coste|Vial|Boyer|Bonnet|Gallet|Soulier|Charpentier|Navarro|Pons|Forestier|Ferreira|Carpentier|Descamps|Benoît|Camara|Ndiaye|Lafargue|Rigal|Sabatier|Boulay|Le Gall|Le Goff|Kerjean|Caradec|Poulain|Escande|Picard|Cissé|Joubert|Cazeneuve|Fofana|Lafon|Maurel|Traoré|Bertrand|Lasserre|Laffitte|Delaunay|Benali|Lacroix|Fontaine|Marin|Bousquet|Teixeira|Perret|Fournier|Pouget|Bourdon|Rodriguez|Sanchez|Delorme|Léger|Chauvin|Gautier|Fleury|Bègue|Lebrun|Ménard|Etcheverry|Lartigue|Durand|Lacaze|Aguerre|Elissalde|Larralde|Bidegain|Azéma|Mourad|Aubert|Garnier|Cambon|Taurua|Taufana|Faletau|Lauga|Muller|Tisserand|Bonneton|Barthélémy|Baron|Collet|Renard|Belkacem|Ollivier|Lacoste|Berger|Haouari|Castel|Vasseur|Mallet|Gayraud|Diallo|Gonzalez|Gimenez|Gomes|Prévost|André|Bazin|Millot|Girard|Abadie|Duhamel|Demoulin|Laborde|Gomez|Fernandez|Lagarde|Ferrand|Guillet|Duclos|Gillet|Pardo|Arnaud|Lesage|Clerc|Chabalier'.split('|')

@@ -15,7 +15,9 @@ const Lineup = (() => {
     power:'Gardez le ballon dans le pack. Vos avants se fatiguent plus vite.',
     wide:'Écartez le jeu pour déborder la défense. Attention aux pertes de balle.',
     kick:'Gagnez du terrain au pied, quitte à rendre le ballon.',
-    offload:'Libérez le ballon après contact. Plus de percées et de risques.'
+    offload:'Libérez le ballon après contact. Plus de percées et de risques.',
+    pick:'Avancez au ras des rucks et sécurisez les sorties grâce aux gratteurs.',
+    maul:'Construisez vos attaques sur les touches et les ballons portés.'
   };
   const workloads = {
     balanced:'Travail collectif et récupération équilibrés.',
@@ -36,7 +38,7 @@ const Lineup = (() => {
     return words.slice(start===-1?-1:start).join(' ');
   }
   const energy = p => p.fitness<65?'#ff8b87':p.fitness<84?'#ffcb71':'var(--mint)';
-  const wrong = (p,i) => i>=0 && i<15 && p.pos!==KIT[i];
+  const wrong = (p,i) => i>=0 && i<15 && p.pos!==KIT[i] && p.previousPos!==KIT[i];
   const out = p => !p || !!p.injury;
   const label = (p,i) => [
     i>=0?'N° '+(i+1):'Réserve', p.name, POS[p.pos], 'Niveau '+p.rating,
@@ -116,7 +118,7 @@ const Lineup = (() => {
   }
   function row(p,i) {
     const title=esc(label(p,i)), pick=s.players[selected];
-    const fit=pick && pick.id!==p.id && p.pos===(KIT[s.line.indexOf(selected)]||pick.pos) && !out(p);
+    const fit=pick && pick.id!==p.id && p.pos===(Sport.slots(s)[s.line.indexOf(selected)]||pick.pos) && !out(p);
     return `<div class="lu-line">
       <button type="button" data-act="lu-pick" data-id="${p.id}" class="lu-player ${fit?'lu-fit':''}" title="${title}" aria-label="${title}"
          aria-pressed="${selected===p.id}" ${out(p)?'disabled':''}>
@@ -144,6 +146,29 @@ const Lineup = (() => {
         ${Object.entries(options).map(([v,text])=>`<option value="${v}" ${s[key]===v?'selected':''}>${esc(text)}</option>`).join('')}
       </select></label>`;
   }
+  function option(label,key,options){
+    const strategy=Sport.strategy(s,s.id);
+    return `<label class="lu-control">${label}<select id="lu-${key}" data-lu="${key}">${opt(options,strategy[key])}</select></label>`;
+  }
+  function strategyControls(xv){
+    const target=(i,name)=>name+' · '+surname(xv[i]);
+    const jump={best:'Meilleur sauteur',short:target(3,'Avant'),middle:target(4,'Milieu'),deep:target(7,'Fond')};
+    const n=s.line.slice(15).filter(k=>['PR','HK','LK','BR'].includes(s.players[k].pos)).length;
+    return `<details class="lu-extra" ${showExtra?'open':''}>
+      <summary>Défense, conquête et banc <span>${n} + ${8-n}</span></summary>
+      <div>
+      ${option('Défense','defense',Sport.defense)}
+      ${option('Conquête','conquest',Sport.conquest)}
+      ${option('En touche','target',jump)}
+      <div class="lu-tip">Le premier bloc sécurise le lancer. Le fond de touche ouvre plus d’espaces en cas de réussite.</div>
+      <div class="lu-control">Banc
+        <div class="lu-speeds">${[5,6,7].map(count=>`<button type="button" data-act="lu-bench" data-n="${count}" aria-pressed="${count===n}" title="${count} avants et ${8-count} arrières">${count} + ${8-count}</button>`).join('')}</div>
+      </div>
+      <div class="lu-tip">Les boutons recomposent uniquement le banc. Le premier chiffre indique le nombre d’avants.</div>
+      </div>
+    </details>`;
+  }
+  let showExtra=false;
   function tactics(xv) {
     const names=Object.fromEntries(xv.map((p,i)=>[p.id,(i+1)+' · '+p.name.slice(0,1)+'. '+surname(p)]));
     return `<section class="panel lu-plan">
@@ -156,6 +181,7 @@ const Lineup = (() => {
       </div>
       ${control('Entraînement','training',TRAIN,workloads[s.training])}
       <div class="lu-roles">${control('Capitaine','captain',names)}${control('Buteur','kicker',names)}</div>
+      ${strategyControls(xv)}
     </section>`;
   }
   function view() {
@@ -180,6 +206,7 @@ const Lineup = (() => {
     </div>`;
   }
   function update(persist=false,resetScroll=false) {
+    showExtra=typeof document!=='undefined'&&document.querySelector('.lu-extra')?.open;
     const list=typeof document!=='undefined' && document.querySelector('.lu-list');
     const offset=list?.scrollTop||0;
     const active=list && document.activeElement;
@@ -220,8 +247,16 @@ const Lineup = (() => {
       case 'lu-squad': selected='';go('squad');break;
       case 'lu-pick': swap(d.id);break;
       case 'lu-clear': selected='';update();break;
+      case 'lu-bench': {
+        const n=+d.n;
+        if(![5,6,7].includes(n))break;
+        (s.strategy??={})[s.id]={...Sport.strategy(s,s.id),bench:n};
+        const ok=Sport.arrange(s);selected='';tab='bench';update(true,true);
+        toast(ok?'Banc composé avec '+n+' avants et '+(8-n)+' arrière'+(n===7?'':'s')+'.':'Joueurs manquants. Vérifiez la couverture des postes du banc.');
+        break;
+      }
       case 'lu-auto':
-        Sim.plan(s,true);selected='';tab='bench';update(true,true);
+        Sim.plan(s,true);Sport.arrange(s);selected='';tab='bench';update(true,true);
         toast('Composition optimisée selon les postes, la condition et la forme.');break;
       case 'lu-tab': tab=d.tab==='rest'?'rest':'bench';update(false,true);break;
       case 'lu-intensity':
@@ -234,6 +269,10 @@ const Lineup = (() => {
   function change(target) {
     const key=target.dataset?.lu, value=target.value;
     if(!key)return false;
+    if(['defense','conquest','target'].includes(key)&&Object.hasOwn(Sport[key],value)){
+      (s.strategy??={})[s.id]={...Sport.strategy(s,s.id),[key]:value};
+      update(true);return true;
+    }
     const valid=key==='captain'||key==='kicker'
       ? s.line.slice(0,15).includes(value)
       : key==='tactic' && Object.hasOwn(PLANS,value) || key==='training' && Object.hasOwn(TRAIN,value);

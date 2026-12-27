@@ -83,6 +83,10 @@ function points(id,score,tries) {
 }
 assert.deepEqual(points('TOP14',[25,20],[3,0]),[5,1]);
 assert.deepEqual(points('PROD2',[26,20],[4,2]),[4,0]);
+for(const id of ['NAT','NAT2A','NAT2B','NAT2C','NAT2D']){
+  assert.deepEqual(points(id,[25,18],[3,0]),[5,1]);
+  assert.deepEqual(points(id,[32,24],[4,3]),[4,0]);
+}
 assert.deepEqual(points('PREM',[27,20],[4,4]),[5,2]);
 assert.deepEqual(points('URC',[24,24],[4,3]),[3,2]);
 assert.deepEqual(points('SR',[27,20],[4,1]),[5,1]);

@@ -5,4 +5,6 @@ if(fs.existsSync('data/countries.json')){
  const extra=json('countries');
  for(const p of DATA.players)if(!p[4])p[4]=extra[p[0]]||'';
 }
-for(const f of ['calendar','match','names','engine','badges'])vm.runInThisContext(fs.readFileSync('src/'+f+'.js','utf8'));
+if(fs.existsSync('data/federal.json'))DATA.federal=json('federal')
+for(const [k,f] of [['body','gabarits'],['jiff','jiff']])DATA[k]=fs.existsSync('data/'+f+'.json')?json(f):{};
+for(const f of ['calendar','match','names','engine','badges','sport','cups','rules','youth','office','business','finance','economy','relations','coaching','rival'])if(fs.existsSync('src/'+f+'.js'))vm.runInThisContext(fs.readFileSync('src/'+f+'.js','utf8'));

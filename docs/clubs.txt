@@ -1,8 +1,10 @@
 Rugby Manager • périmètre des clubs
 
-79 clubs répartis dans six championnats de rugby à XV masculin
-Top 14 14, Pro D2 16, Premiership 10, United Rugby Championship 16, Super Rugby Pacific 11, Japan Rugby League One D1 12.
+117 clubs répartis dans huit championnats de rugby à XV masculin
+Top 14 14, Pro D2 16, Nationale 14, Nationale 2 24, Premiership 10, United Rugby Championship 16, Super Rugby Pacific 11, Japan Rugby League One D1 12.
 Les saisons sont 2026–27 pour le Nord et 2026 avec des compléments de 2027 pour le Super Rugby Pacific. Les noms de certains clubs japonais ont évolué sans changement des identifiants historiques.
+
+Les clubs de Nationale et Nationale 2 ainsi que les 26 équipes supplémentaires de 2027 sont détaillés dans france.md.
 
 Sources
 Fiches d’équipe It’s Rugby et tableaux de compétition.

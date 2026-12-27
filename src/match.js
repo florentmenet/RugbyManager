@@ -14,7 +14,9 @@ const Match = (() => {
     power:    {pack:3, run:-1,foot:-2,ball:1, risk:0, load:1.07,  kick:-.018},
     wide:     {pack:-1,run:4, foot:-1,ball:0, risk:1, load:1.015, kick:0},
     kick:     {pack:-1,run:-1,foot:6, ball:-2,risk:-1,load:.92,   kick:.054},
-    offload:  {pack:-1,run:4, foot:0, ball:1, risk:2, load:1.075, kick:-.035}
+    offload:  {pack:-1,run:4, foot:0, ball:1, risk:2, load:1.075, kick:-.035},
+    pick:     {pack:2, run:-2,foot:-2,ball:3,risk:-1,load:1.065,kick:-.033},
+    maul:     {pack:4, run:-3,foot:0,ball:0,risk:-1,load:1.09,kick:-.069}
   };
   const speeds = {
     low:{tempo:-1.6,cost:.72,fouls:-.042},
@@ -23,7 +25,7 @@ const Match = (() => {
   };
   // À niveau équivalent, le large contourne le défi frontal, le jeu au pied
   // punit le large, les avants gardent le ballon face aux chasseurs.
-  const counters={power:'kick',kick:'wide',wide:'power',balanced:'offload',offload:'power'};
+  const counters={power:'kick',kick:'wide',wide:'power',balanced:'offload',offload:'power',pick:'offload',maul:'kick'};
   const choices = {
     normal:[1,3,1,1,1,3,3,4,4,3,8,4,5,8,6],
     power: [4,9,4,3,3,6,6,8,3,1,3,2,2,3,2],
@@ -35,7 +37,8 @@ const Match = (() => {
   const playable = p => !!p && !p.red && !p.yellowUntil && !p.out;
   const valid = (table,key) => Object.prototype.hasOwnProperty.call(table,key);
   const positionCost = (p,i) => {
-    if(p.pos===roles[i]) return 0;
+    if(p.pos===roles[i]||p.previousPos===roles[i]) return 0;
+    if(p.profil==='multi'&&i>=3&&backs.includes(p.pos)===(i>=8))return 2;
     if(p.pos==='PR'||p.pos==='HK'||i<3) return 17;
     if(backs.includes(p.pos)!==(i>=8)) return 16;
     return (i===8||i===9||p.pos==='SH'||p.pos==='FH') ? 9 : 5;
@@ -56,10 +59,10 @@ const Match = (() => {
       ...p, energy:clamp(p.fitness??100,0,100), minutes:0, points:0, tries:0,
       yellowUntil:0, cautions:0, red:false, out:false
     }));
-    return {id:t.id,name:t.name,lineup,manual:!!t.manual,
+    return {id:t.id,name:t.name,lineup,manual:!!t.manual,rival:!!t.rival,strategy:{...t.strategy},
       tactic:valid(plans,t.tactic)?t.tactic:'balanced',
       intensity:valid(speeds,t.intensity)?t.intensity:'normal',
-      captain:t.captain??null,kicker:t.kicker??null,subs:0};
+      openingCaptain:t.captain??null,captain:t.captain??null,kicker:t.kicker??null,subs:0};
   }
   function start(home,away,seed,knockout=false){
     const stats={};
@@ -69,7 +72,7 @@ const Match = (() => {
     }
     const m={home:cloneTeam(home),away:cloneTeam(away),minute:0,done:false,winner:null,
       knockout:!!knockout,score:[0,0],tries:[0,0],stats,events:[],rng:seedNumber(seed),
-      weather:'Sec',posTime:0,fieldTime:0,phases:0,shootout:null};
+      weather:'Sec',posTime:0,fieldTime:0,phases:0,shootout:null,decisions:0};
     const r=random(m);
     m.weather=r<.16?'Pluie':r<.28?'Vent fort':r<.63?'Couvert':'Ensoleillé';
     return m;
@@ -94,6 +97,7 @@ const Match = (() => {
     if(!playable(off) || !playable(on) || t.subs>=8)return false;
     // Un joueur entré puis sorti ne peut pas revenir du banc.
     off.out=true;
+    on.cameOn=true;
     t.lineup[outIndex]=on;t.lineup[inIndex]=off;
     if(t.captain===off.id)t.captain=on.id;
     if(t.kicker===off.id)t.kicker=on.pos===off.pos?on.id:null;
@@ -126,30 +130,76 @@ const Match = (() => {
       sub(m,side,iOut,iIn);
     }
   }
-  // Les postes 1-8, les trois-quarts et la charnière contribuent différemment.
-  function strength(t){
-    let pack=0,run=0,foot=0,lead=0,missing=0;
+  const jumpTargets={short:3,middle:4,deep:7};
+  function jumper(t){
+    const pick=t.lineup[jumpTargets[t.strategy?.target]];
+    if(playable(pick))return pick;
+    let best=null,weight=-1;
+    for(let i=3;i<8;i++){
+      const p=t.lineup[i];
+      if(!playable(p))continue;
+      const lift=(p.skills?.jump??p.rating)-.16*(100-p.energy);
+      if(lift>weight){weight=lift;best=p}
+    }
+    return best;
+  }
+  // Chaque secteur tire sa valeur des joueurs encore actifs. Les aptitudes
+  // sont pondérées par le poste, la fatigue et la consigne collective.
+  function strength(t,m){
+    let pack=0,run=0,foot=0,lead=0,missing=0,scrum=0,def=0,ruck=0,discipline=0,passing=0;
     const plan=plans[t.tactic],speed=speeds[t.intensity];
+    const instructions=t.strategy||{},chase=m.minute>=60&&Math.abs(m.score[0]-m.score[1])<=7;
+    const blitz=instructions.defense==='blitz';
     for(let i=0;i<15;i++){
       const p=t.lineup[i],here=playable(p);
       if(!here)missing++;
-      const skill=here ? p.rating-positionCost(p,i)-.16*(100-p.energy) : 26;
-      if(here && p.id===t.captain)lead=clamp((skill-56)*.055,.15,2);
-      if(i<8)pack+=skill;
-      else run+=skill;
-      if(i===8||i===9||i===14)foot+=skill;
+      const v=here?p.skills:null;
+      const skill=here ? p.rating-positionCost(p,i)-.16*(100-p.energy)+
+        (p.feature==='ice'&&chase?5:p.feature==='sub'&&p.cameOn?6:0):26;
+      const diff=here?skill-p.rating:0;
+      if(here&&p.id===t.captain)lead=clamp(((v?.leadership??skill)-56)*.06,.15,2.4)+(p.feature==='lead'?.85:0);
+      if(i<8){
+        pack+=v?.power!==undefined?.4*skill+.6*diff+.34*v.power+.26*v.ruck:skill;
+        scrum+=(v?.scrum!==undefined?.66*v.scrum+.34*v.power+diff:skill)*(i<3?2:1);
+        ruck+=v?v.ruck+diff:skill;
+      }else{
+        run+=v?.pace!==undefined?.32*skill+.68*diff+.20*v.pace+.18*v.burst+.15*v.agility+.15*v.pass:skill;
+        passing+=v?.vision!==undefined?.55*v.pass+.45*v.vision+diff:skill;
+      }
+      if(i===8||i===9||i===14)foot+=v?.kick!==undefined?.72*v.kick+.28*v.vision+diff:skill;
+      def+=v?.tackle!==undefined?.67*v.tackle+.18*v.vision+.15*v.power+diff:skill;
+      discipline+=v?.discipline??skill;
     }
     const bias=lead+speed.tempo-missing*.85;
+    const jump=jumper(t),hook=t.lineup[1];
+    const throwing=playable(hook)?(hook.skills?.jump??hook.rating)-.14*(100-hook.energy):26;
+    const catchBall=jump?(jump.skills?.jump??jump.rating)-.14*(100-jump.energy):26;
+    const targetRisk=instructions.target==='short'?4:instructions.target==='deep'?-5:0;
+    const lineout=.4*throwing+.6*catchBall+bias+(instructions.conquest==='contest'?4:0)+targetRisk;
     return {pack:pack/8+plan.pack+bias,run:run/7+plan.run+bias,foot:foot/3+plan.foot+bias,
+      scrum:scrum/11+bias+(instructions.conquest==='scrum'?5:0),lineout,
+      def:def/15+bias+(blitz?1.8:0),ruck:ruck/8+bias,passing:passing/7+bias,
+      fouls:speed.fouls+(blitz?.07:0)+clamp((73-discipline/15)*.003,-.06,.08),
       level:(pack+run)/15+bias,plan,speed};
+  }
+  function wall(defense,tactic){
+    const close=['maul','pick','power'].includes(tactic);
+    if(defense==='tight')return close?4:-2;
+    if(defense==='reverse')return tactic==='offload'?4:tactic==='kick'?-3:0;
+    if(defense==='blitz')return tactic==='kick'?-4:tactic==='pick'?2:0;
+    if(defense==='press')return tactic==='kick'||tactic==='balanced'?3:close?-2:0;
+    return tactic==='wide'?3:close?-1:0;
   }
   function pick(m,t,weights){
     let total=0;
-    for(let i=0;i<15;i++)if(playable(t.lineup[i]))total+=weights[i];
+    const weight=(p,i)=>weights[i]*(weights===choices.foul?
+      clamp(1+(75-(p.skills?.discipline??75))*.023,.36,1.9):
+      clamp(1+((weights===choices.power?p.skills?.power:p.skills?.pace)??p.rating)*.01-.75,.45,1.5));
+    for(let i=0;i<15;i++)if(playable(t.lineup[i]))total+=weight(t.lineup[i],i);
     let choice=random(m)*total;
     for(let i=0;i<15;i++){
       const p=t.lineup[i];
-      if(playable(p) && (choice-=weights[i])<0)return p;
+      if(playable(p) && (choice-=weight(p,i))<0)return p;
     }
     return null;
   }
@@ -159,19 +209,25 @@ const Match = (() => {
       const p=t.lineup[i];
       if(!playable(p))continue;
       if(p.id===t.kicker)return p;
-      const weight=p.rating+({FH:25,FB:14,SH:10,CE:6}[p.pos]||0);
+      const weight=p.skills?.kick??(p.rating+({FH:25,FB:14,SH:10,CE:6}[p.pos]||0));
       if(weight>best){chosen=p;best=weight;}
     }
     return chosen;
   }
-  function goal(m,s,minute,type){
+  function accuracy(m,p,type,distance=34){
+    if(!p)return 0;
+    const bonus=type==='conversion'?0:type==='drop'?-.32:.04;
+    const wind=m.weather==='Vent fort' ? .12:m.weather==='Pluie' ? .045:0;
+    const pressure=m.minute>=65&&Math.abs(m.score[0]-m.score[1])<=3;
+    const precision=p.skills?.kick??p.rating,nerve=p.skills?.nerve??p.rating;
+    return clamp(.735+(precision-75)*.007+(nerve-75)*(pressure?.004:.001)+
+      bonus-wind-(100-p.energy)*.0011+(34-distance)*.012-
+      (p.pos==='FH'||p.pos==='FB'?0:p.pos==='SH'||p.pos==='CE' ? .03:.09),.12,.97);
+  }
+  function goal(m,s,minute,type,distance){
     const p=kicker(teamAt(m,s));
     if(!p)return;
-    const bonus=type==='conversion'?0:type==='drop'?-.32:.04;
-    const wind=m.weather==='Vent fort' ? .10:m.weather==='Pluie' ? .045:0;
-    const accuracy=clamp(.758+(p.rating-75)*.006+bonus-wind-(100-p.energy)*.0011-
-      (p.pos==='FH'||p.pos==='FB'?0:p.pos==='SH'||p.pos==='CE' ? .055:.17),.25,.95);
-    const good=random(m)<accuracy;
+    const good=random(m)<accuracy(m,p,type,distance);
     const name=type==='conversion'?'Transformation':type==='drop'?'Tentative de drop':'Pénalité';
     if(!good){
       note(m,minute,s,'miss',p,name+' manquée par '+p.name+'.');
@@ -192,9 +248,57 @@ const Match = (() => {
       note(m,minute,s,'yellow',p,p.name+' écope de dix minutes pour '+(random(m)<.5?'un hors-jeu répété.':'une faute dans le ruck.'));
     }
   }
-  function phase(m,str,minute){
+  // En direct, la simulation s'interrompt avant une pénalité décisive.
+  // La décision contient les chances annoncées pour conserver exactement
+  // la même situation après sauvegarde. Aucun tirage avant le choix.
+  function penaltyOptions(m,s,minute,distance,str){
+    const team=teamAt(m,s),att=str[s],def=str[1-s],wet=m.weather==='Pluie',wind=m.weather==='Vent fort';
+    const p=kicker(team),drive=team.strategy?.conquest==='drive';
+    const field=(34-distance)*.004;
+    const touch=clamp(.84+(att.lineout-def.lineout)*.007+(att.foot-75)*.003-(wind?.11:wet?.045:0),.48,.97);
+    const scrum=clamp(.91+(att.scrum-def.scrum)*.008-(wet?.035:0),.54,.99);
+    const maul=(drive?.065:0)+(team.tactic==='maul'?.035:0)+(team.strategy?.target==='deep'?.05:team.strategy?.target==='short'?-.04:0);
+    const chances={
+      posts:accuracy(m,p,'penalty',distance),
+      touch:touch*clamp(.34+(att.pack-def.def)*.008+maul+field,.10,.65),
+      scrum:scrum*clamp(.22+(att.scrum-def.scrum)*.009+field*1.6,.06,.55),
+      tap:clamp(.22+(att.run+att.passing-2*def.def)*.004+field*2-(wet?.075:0),.04,.55)
+    };
+    const gap=m.score[1-s]-m.score[s];
+    const recommend=minute>=70&&gap>3||chances.posts<.52||team.tactic==='maul'?
+      ['touch','scrum','tap'].sort((a,b)=>chances[b]-chances[a])[0]:'posts';
+    return {s,minute,distance,kicker:p?.name||'Buteur',chances,touch,scrum,recommend};
+  }
+  function resolvePenalty(m,d,choice){
+    const {s,minute,distance,chances}=d,t=teamAt(m,s),st=m.stats;
+    if(choice==='posts'){
+      goal(m,s,minute,'penalty',distance);return;
+    }
+    let opportunity=chances[choice];
+    if(choice!=='tap'){
+      const touch=choice==='touch',stat=touch?'lineouts':'scrums',target=touch?jumper(t):t.lineup[1];
+      st[stat][s]++;
+      if(random(m)>=d[choice]){
+        note(m,minute,1-s,touch?'lineout':'scrum',null,touch?'La défense vole le ballon sur la pénaltouche.':'Les avants renversent la mêlée choisie sur pénalité.');
+        return;
+      }
+      opportunity/=d[choice];st[stat+'Won'][s]++;
+      note(m,minute,s,touch?'lineout':'scrum',target,touch?(target?.name||'Le sauteur')+' capte le ballon en touche. Le maul avance.':'La mêlée avance et libère le ballon.');
+    }else note(m,minute,s,'tap',null,'Pénalité jouée rapidement à la main.');
+    if(random(m)>=opportunity){
+      st.turnovers[1-s]++;
+      note(m,minute,1-s,'tackle',null,'La défense résiste et récupère le ballon.');
+      return;
+    }
+    const scorer=pick(m,t,choice==='tap'?choices.wide:choices.power);
+    if(!scorer)return;
+    scorer.tries++;m.tries[s]++;st.metres[s]+=Math.max(3,distance-5);
+    note(m,minute,s,'try',scorer,'Essai de '+scorer.name+' sur la combinaison choisie !',5);
+    goal(m,s,minute,'conversion');
+  }
+  function phase(m,str,minute,interactive){
     const st=m.stats,wind=m.weather==='Vent fort',wet=m.weather==='Pluie';
-    const home = m.knockout ? .65 : 2.3;
+    const home = m.neutral ? 0 : m.knockout ? .65 : 2.3;
     const edge=(str[0].level-str[1].level+home)*.58+
       (str[0].pack-str[1].pack)*.42+str[0].plan.ball-str[1].plan.ball;
     const homeBall=clamp(.50+.006*edge,.29,.71);
@@ -204,7 +308,8 @@ const Match = (() => {
     let won=true;
     if(kind){
       st[kind][s]++;
-      const gain=str[s].pack-str[1-s].pack;
+      const sector=kind==='scrums'?'scrum':'lineout';
+      const gain=str[s][sector]-str[1-s][sector];
       won=random(m)<clamp((kind==='scrums' ? .91:.86)+gain*.006-(wet ? .05:0),.57,.98);
       if(won)st[kind+'Won'][s]++;
       else {
@@ -219,7 +324,12 @@ const Match = (() => {
     const power=att.pack-def.pack,pace=att.run-def.run;
     const enemy=teamAt(m,d);
     const counter=(counters[team.tactic]===enemy.tactic?1:0)-(counters[enemy.tactic]===team.tactic?1:0);
-    const push=clamp(power*.35+pace*.46+(att.foot-def.foot)*.19+bias+counter*1.95,-29,29);
+    const kick=team.tactic==='kick',close=['maul','pick','power'].includes(team.tactic);
+    const drive=kind==='lineouts'&&team.strategy?.conquest==='drive';
+    const deep=kind==='lineouts'&&team.strategy?.target==='deep';
+    const weather=wet?(kick?2:close?1.5:-1.5):wind&&kick?-3:0;
+    const push=clamp(power*.30+pace*.37+(att.foot-def.foot)*.15+(att.level-def.def)*.18+
+      bias+counter*1.95-wall(enemy.strategy?.defense,team.tactic)+weather+(drive?2:0)+(deep?1:0),-29,29);
     const speed=att.speed.tempo;
     m.phases++;
     const ball=clamp(.68+random(m)*.22+att.plan.ball*.012,.57,.97);
@@ -232,14 +342,15 @@ const Match = (() => {
     st.tackles[s]+=Math.floor(1+random(m)*3);
     st.metres[s]+=Math.round(9+random(m)*23+push*.22+att.plan.run);
     st.metres[d]+=Math.floor(2+random(m)*7);
-    const foul=random(m)<clamp(.63+def.speed.fouls+push*.004,.39,.83);
+    const foul=random(m)<clamp(.63+def.fouls+push*.004,.39,.83);
     if(foul){
       st.penalties[d]++;
       if(random(m)<.068)sanction(m,d,minute-1);
     }
-    const rush=team.tactic==='offload',wide=team.tactic==='wide',pack=team.tactic==='power';
+    const rush=team.tactic==='offload',wide=team.tactic==='wide',pack=close;
     const gap=m.score[d]-m.score[s],urgent=minute>=70&&gap>3;
-    const preference=pack?power*.0019:wide?pace*.0021:0;
+    const preference=team.tactic==='maul'?(kind==='lineouts'?.051:-.048):team.tactic==='pick'?
+      .0025*(att.ruck-def.ruck):pack?power*.0019:wide?pace*.0021:0;
     const rainLoss=wet?(rush||wide ? .056 : pack ? -.008 : .019):0;
     const chance=clamp(.178+.0046*push+preference+(rush ? .032 : 0)-rainLoss+
       speed*.002+(kind&&!won ? .025:0)+(urgent ? .025:0),.037,.448);
@@ -259,11 +370,26 @@ const Match = (() => {
     }
     const posts=clamp(.232+att.plan.kick+(wet ? .035:0)-(wind ? .028:0)+
       (urgent?-.13:minute>=70&&gap>0&&gap<=3 ? .10:0),.05,.48);
-    if(foul&&action<chance+posts){goal(m,s,minute,'penalty');return;}
+    if(foul&&action<chance+posts){
+      const canAsk=interactive&&team.manual&&minute>=10&&minute%5===0&&
+        ((m.decisions||0)<1||((m.decisions||0)<2&&minute>=55&&minute-(m.lastDecision||0)>=15)||
+          ((m.decisions||0)<3&&minute>=75&&Math.abs(gap)<=7));
+      if(canAsk){
+        const distance=boundDistance(territory);
+        m.decision=penaltyOptions(m,s,minute,distance,str);
+        m.decisions=(m.decisions||0)+1;m.lastDecision=minute;
+      }else if(team.rival&&(minute>=70&&gap>3||team.tactic==='maul'&&(gap>3||minute<60&&gap<=0))){
+        // À la recherche d'un essai, le banc choisit parmi les combinaisons
+        // possibles selon les chances de réussite de la conquête.
+        const d=penaltyOptions(m,s,minute,boundDistance(territory),str);
+        resolvePenalty(m,d,d.recommend);
+      }else goal(m,s,minute,'penalty');
+      return;
+    }
     if(!foul&&action<chance+((minute>=70&&gap>=0&&gap<=3) ? .16:.026)){
       goal(m,s,minute,'drop');return;
     }
-    const loss=random(m)<.46+.055*att.plan.risk+(wet ? .064:0)-.003*push;
+    const loss=random(m)<.46+.055*att.plan.risk+(wet ? .064:0)-.003*push+.003*(def.ruck-att.ruck)-.002*(att.passing-72);
     if(loss)st.turnovers[d]++;
     if(random(m)<.40){
       const p=pick(m,teamAt(m,loss?d:s),loss?choices.foul:choices.wide);
@@ -272,6 +398,7 @@ const Match = (() => {
       else note(m,minute,s,'break',p,p.name+(random(m)<.5?' franchit la ligne puis est repris dans les 22.':' trouve une brèche, la défense se replace.'));
     }
   }
+  const boundDistance=territory=>Math.round(clamp(76-62*territory,16,49));
   // Une exclusion temporaire dure dix minutes, même à cheval sur la pause.
   function returns(m,minute){
     for(let s=0;s<2;s++){
@@ -292,7 +419,8 @@ const Match = (() => {
         const p=t.lineup[i];
         if(!playable(p))continue;
         p.minutes+=5;
-        const fatigue=(i<3?3.9:i<8?3.45:2.9)+Math.max(0,(p.age??28)-31)*.075;
+        const fatigue=(i<3?3.9:i<8?3.45:2.9)+Math.max(0,(p.age??28)-31)*.075+
+          (73-(p.skills?.stamina??73))*.015+(t.strategy?.defense==='blitz'?.24:0);
         p.energy=clamp(Math.round((p.energy-fatigue*cost)*10)/10,0,100);
       }
     }
@@ -301,7 +429,8 @@ const Match = (() => {
     const result=m.shootout=[0,0];
     for(let i=0;i<20;i++){
       for(let s=0;s<2;s++){
-        const kickerRating=kicker(teamAt(m,s))?.rating??55;
+        const k=kicker(teamAt(m,s));
+        const kickerRating=k?.skills?(.55*k.skills.kick+.45*k.skills.nerve):(k?.rating??55);
         if(random(m)<clamp(.71+.006*(kickerRating-75),.36,.91))result[s]++;
       }
       if(i>=4&&result[0]!==result[1])break;
@@ -310,16 +439,34 @@ const Match = (() => {
     m.winner=result[0]>result[1]?0:1;
     note(m,100,m.winner,'shootout',null,'Victoire aux tirs au but, '+result[0]+' à '+result[1]+'.');
   }
-  function step(m){
+  function decide(m,choice){
+    if(!m.decision||m.done||!valid(m.decision.chances,choice))return false;
+    resolvePenalty(m,m.decision,choice);m.decision=null;
+    finishPeriod(m);
+    return true;
+  }
+  function step(m,interactive=false){
     if(m.done)return m;
+    if(m.decision){
+      if(!interactive)decide(m,m.decision.recommend);
+      return m;
+    }
+    if(typeof Rival!=='undefined')for(let side=0;side<2;side++){
+      const message=Rival.adapt(m,side);
+      if(message)note(m,m.minute,side,'tactic',null,message);
+    }
     rotation(m,0);rotation(m,1);
     energy(m);
     for(const offset of [2,5]){
       returns(m,m.minute+offset-1);
-      const str=[strength(m.home),strength(m.away)];
-      phase(m,str,m.minute+offset);
+      const str=[strength(m.home,m),strength(m.away,m)];
+      phase(m,str,m.minute+offset,interactive);
     }
     m.minute+=5;
+    if(!m.decision)finishPeriod(m);
+    return m;
+  }
+  function finishPeriod(m){
     if(m.minute===80 && m.knockout && m.score[0]===m.score[1]){
       note(m,80,0,'extra',null,'Égalité au terme du temps réglementaire. Deux périodes de dix minutes.');
     }else if(m.minute===80||m.minute===100){
@@ -333,5 +480,5 @@ const Match = (() => {
     while(!m.done)step(m);
     return m;
   }
-  return {start,step,finish,sub,change,auto};
+  return {start,step,finish,sub,change,auto,decide};
 })();

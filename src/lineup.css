@@ -226,3 +226,10 @@
 @media (prefers-reduced-motion: reduce) {
   .lu-kit,.lu-name { transition: none; }
 }
+.lu-extra{border-top:1px solid var(--line);padding-top:10px;font-size:12px}
+.lu-extra summary{font-weight:620;color:#d5c6ff}
+.lu-extra summary span{float:right;color:var(--mint);letter-spacing:.5px}
+.lu-extra>div{display:grid;gap:10px;margin-top:12px}
+.lu-extra .lu-tip{min-height:0;margin-bottom:0}
+.lu-layout .lu-plan{align-content:start}
+.lu-screen .lu-speeds button{text-align:center}

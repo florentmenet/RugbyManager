@@ -1,6 +1,8 @@
 # D’où viennent les joueurs de Rugby Manager ?
 
-La base de départ comprend **4033 joueurs**, dont 4011 rattachés à 79 clubs. Le jeu place les 22 autres sur le marché libre parce que leurs sélections figurent dans le jeu et que les effectifs de clubs consultés ne les recensent pas. Cette convention ne décrit pas leurs contrats réels.
+La version 2.1 rassemble **5 594 fiches réelles** au lancement, en comptant les 1 561 joueurs de [Nationale et Nationale 2](france.md). Le présent document décrit les six autres championnats et les joueurs libres.
+
+La première base comprend **4 033 joueurs**, dont 4011 rattachés à 79 clubs. Le jeu place les 22 autres sur le marché libre parce que leurs sélections figurent dans le jeu et que les effectifs de clubs consultés ne les recensent pas. Cette convention ne décrit pas leurs contrats réels.
 
 ## Période et limites
 

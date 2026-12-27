@@ -12,17 +12,19 @@ const Live = (() => {
   const number = n => String(n).padStart(2, '0');
   const shortName = p => p.name.trim().replace(/^\S+\s+/, '');
   const shirt = (c, fallback) => /^#[0-9a-f]{6}$/i.test(c) ? c : fallback;
-  const eventLabels = {
+  const eventLabels = {speech:'Causerie',tactic:'Consignes adverses',
     try:'Essai', conversion:'Transformation', drop:'Drop', penalty:'Pénalité', miss:'Échec au pied',
     sub:'Changement', yellow:'Carton jaune', red:'Carton rouge', return:'Retour en jeu',
-    tackle:'Récupération', break:'Percée', scrum:'Mêlée', lineout:'Touche', extra:'Prolongation', shootout:'Tirs au but'
+    tackle:'Récupération', break:'Percée', scrum:'Mêlée', lineout:'Touche', extra:'Prolongation', shootout:'Tirs au but', tap:'Pénalité rapide'
   };
   const hints = {
     balanced:'Alternez le jeu au près et les passes au large pour contenir les relances adverses.',
     power:'Sollicitez le pack pour garder le ballon et contrer le jeu au pied. Les avants fatiguent plus vite.',
     wide:'Écartez vers les ailes pour contourner un pack puissant. La pluie rend les passes plus risquées.',
     kick:'Repoussez la ligne adverse au pied et économisez votre énergie. Vous concéderez un peu de possession.',
-    offload:'Cherchez la continuité après contact. Les percées sont plus fréquentes, les pertes de balle aussi.'
+    offload:'Cherchez la continuité après contact. Les percées sont plus fréquentes, les pertes de balle aussi.',
+    maul:'Cherchez la touche pour structurer un ballon porté. Privilégiez la conquête sous la pluie.',
+    pick:'Enchaînez de courtes charges au ras des regroupements pour réduire les passes risquées.'
   };
   function stop(){
     clearTimeout(timer);
@@ -30,25 +32,25 @@ const Live = (() => {
   }
   function stage(m, archive){
     const t = teams(m)[0];
-    const f = !archive && Sim.next(s);
+    const f = archive ? m : Sim.next(s);
     const round = f && (f.stage === 'Saison régulière' ? 'Journée '+f.round : f.stage);
-    return esc([LEAGUES[t.league],round].filter(Boolean).join('  ·  '));
+    return esc([f?.cup?Cups.title(f.cup):LEAGUES[t.league],round,m.derby?'Derby':''].filter(Boolean).join('  ·  '));
   }
   function header(m, archive){
     const clubs = teams(m);
     const fixture = clubs.map((t,i) => `<div class="lv-club">${badge(t,76)}
-      <div><strong>${esc(t.short || t.name)}</strong><small>${i ? 'Extérieur' : 'Domicile'}</small></div></div>`);
+      <div><strong>${esc(t.short || t.name)}</strong><small>${m.neutral?'Terrain neutre':i ? 'Extérieur' : 'Domicile'}</small></div></div>`);
     const kicks = m.shootout || m.events.find(e=>e.type==='shootout');
     const extra = m.minute > 80 || m.events.some(e=>e.minute>80 || e.type==='extra') || kicks;
     const winner = kicks ? (m.shootout ? +(kicks[1]>kicks[0]) : kicks.side) :
       m.score[0]===m.score[1] ? -1 : +(m.score[1]>m.score[0]);
     const result = winner === -1 ? 'Match nul' : winner === side(m) ? 'Victoire' : 'Défaite';
-    const phase = m.done ? result : timer!==null ? (m.minute>=80 ? 'Prolongation' : 'En direct') :
+    const phase = m.done ? result : m.decision?'Pénalité':timer!==null ? (m.minute>=80 ? 'Prolongation' : 'En direct') :
       m.minute===40 ? 'Mi-temps' : m.minute>=80 ? 'Prolongation' : m.minute ? 'En pause' : 'Avant-match';
     const time = m.done ? (extra ? '100′' : '80′') : number(m.minute)+'′';
     const half = m.events.filter(e=>e.minute<=40 && e.points).at(-1)?.score || [0,0];
     return `<section class="lv-hero panel">
-      <div class="lv-meta"><b>${stage(m,archive)}</b><span>${icon('map-pin',14)} ${esc(clubs[0].stadium)}</span><span>${icon('cloud',15)} ${esc(m.weather)}</span></div>
+      <div class="lv-meta"><b>${stage(m,archive)}</b><span>${icon('map-pin',14)} ${esc(m.venue||clubs[0].stadium)}</span><span>${icon('cloud',15)} ${esc(m.weather)}</span></div>
       <div class="lv-board">
         ${fixture[0]}
         <div class="lv-main-score" aria-live="polite">
@@ -62,6 +64,19 @@ const Live = (() => {
     </section>`;
   }
   function controls(m){
+    if(m.decision){
+      const {distance,kicker,chances,recommend}=m.decision;
+      const choices={posts:'Tenter les trois points',touch:'Chercher la touche',scrum:'Demander la mêlée',tap:'Jouer à la main'};
+      return `<section class="lv-decision panel" role="group" aria-label="Décision sur pénalité">
+        <div class="row between wrap"><h2>${m.minute}′ · Pénalité à ${distance} mètres</h2>
+        <span>${icon('target',15)} ${esc(kicker)} · ${esc(m.weather)}</span></div>
+        <div class="lv-decision-buttons">${Object.entries(choices).map(([v,label])=>`<button class="btn ${v===recommend?'primary':''}" data-act="live-decide" data-v="${v}">
+          <strong>${label}</strong><span>${Math.round(chances[v]*100)} % ${v==='posts'?'de réussite':'d’essai'}</span>
+        </button>`).join('')}</div>
+        <div class="row between wrap"><span>Conseil de l’adjoint · ${choices[recommend]}</span>
+        <button class="btn" data-act="live-finish">${icon('skip-forward',15)} Déléguer la fin</button></div>
+      </section>`;
+    }
     if(m.done)return `<div class="lv-controls"><strong>${icon('trophy',17)} Bilan de la rencontre</strong>
       <button class="btn primary" data-act="live-exit">Retour au bureau ${icon('arrow-right',16)}</button></div>`;
     const playing=timer!==null;
@@ -78,7 +93,7 @@ const Live = (() => {
   }
   function log(m, archive){
     const clubs=teams(m);
-    const entries = m.events.filter(e=>archive || !highlights || e.points || ['yellow','red','extra','shootout'].includes(e.type)).reverse();
+    const entries = m.events.filter(e=>archive || !highlights || e.points || ['yellow','red','extra','shootout','tactic','speech'].includes(e.type)).reverse();
     const rows = entries.map(e => {
       const t=clubs[e.side], neutral=e.type==='extra';
       const tag=e.type==='red'?'lv-red':e.type==='yellow'?'lv-yellow':e.points?'lv-good':'';
@@ -167,11 +182,25 @@ const Live = (() => {
       </div>
     </section>`;
   }
+  function instructions(t){
+    const options=(key,name,list,defaultKey)=>`<div class="lv-mini">${name}</div>
+      <div class="lv-plans">${Object.entries(list).map(([v,title])=>{
+        const active=(t.strategy?.[key]||defaultKey)===v;
+        return `<button class="lv-chip ${active?'lv-active':''}" data-act="live-tactic" data-k="${key}" data-v="${v}" aria-pressed="${active}">${esc(title)}</button>`;
+      }).join('')}</div>`;
+    const jump={best:'Meilleur sauteur'};
+    for(const [key,i] of [['short',3],['middle',4],['deep',7]]){
+      jump[key]=Sport.target[key]+' · '+shortName(t.lineup[i]);
+    }
+    return options('defense','Défense',Sport.defense,'slide')+
+      options('conquest','Conquête',Sport.conquest,'balanced')+
+      options('target','Lancer en touche',jump,'best');
+  }
   function tactics(m){
     const t=own(m), other=opponent(m);
     if(selected>=0)return bench(m);
     const fatigue=t.lineup.slice(0,15).filter(usable).sort((a,b)=>a.energy-b.energy)[0];
-    const weather={'Vent fort':'Les rafales compliquent les tirs au but.','Pluie':'Attention aux passes après contact sur ce terrain glissant.'};
+    const weather={'Vent fort':'Les rafales compliquent le jeu au pied et les tirs au but.','Pluie':'Privilégiez les avants ou l’occupation. Les passes au large et après contact sont plus risquées.'};
     const advice= t.intensity==='high'?'Le rythme élevé use vos joueurs et augmente le risque de faute.':
       t.intensity==='low'?'Un rythme modéré préserve les organismes et limite les fautes.':'Gardez un œil sur l’énergie de votre première ligne.';
     return `<section class="panel lv-right">
@@ -184,8 +213,10 @@ const Live = (() => {
         <div class="lv-intensity">${Object.entries(INTENSITY).map(([v,name])=>`<button class="lv-chip ${v===t.intensity?'lv-active':''}" data-act="live-intensity" data-v="${v}" aria-pressed="${v===t.intensity}">${name}</button>`).join('')}</div>
         <p>${advice}</p>
         <div class="lv-note"><b>Plan adverse · ${PLANS[other.tactic]}</b>
+          <span>Défense · ${Sport.defense[other.strategy?.defense||'slide']}</span>
           <span>${weather[m.weather]||'Conditions favorables au jeu à la main.'}</span>
         </div>
+        ${instructions(t)}
         ${fatigue&&t.subs<8?`<button class="lv-tired" data-act="live-select" data-i="${t.lineup.indexOf(fatigue)}"><span>Énergie la plus basse</span>
           <strong>${esc(fatigue.name)} · ${Math.round(fatigue.energy)} %</strong>
           ${icon('arrow-left-right',17)}</button>`:''}
@@ -202,10 +233,17 @@ const Live = (() => {
       <div class="lv-grid ${m.done?'lv-done':''}">${log(m,isArchive)}${center(m)}${m.done?'':tactics(m)}</div>
     </div>`;
   }
+  function draw(){
+    const scroll=document.querySelector('.lv-options')?.scrollTop||0;
+    render();
+    const options=document.querySelector('.lv-options');
+    if(options)options.scrollTop=scroll;
+  }
   function step(m){
-    Match.step(m);
-    if(m.done||[40,80,90].includes(m.minute))stop();
-    save();render();
+    Match.step(m,true);
+    if(m.done||m.decision||[40,80,90].includes(m.minute))stop();
+    save();draw();
+    if(m.decision)document.querySelector('.lv-decision')?.scrollIntoView({block:'nearest'});
   }
   function play(m){
     stop();
@@ -221,15 +259,28 @@ const Live = (() => {
     if(act==='live-exit' && m.done){
       stop();current=null;Sim.tick(s);save();go('home');return true;
     }
-    if(act==='live-filter'){highlights=!highlights;render();return true;}
+    if(act==='live-filter'){highlights=!highlights;draw();return true;}
     if(m.done)return true;
     const t=own(m), i=Number(d.i);
+    if(m.decision&&act==='live-decide'){
+      if(Match.decide(m,d.v)){save();draw()}
+      return true;
+    }
+    if(m.decision&&!['live-finish','live-pitch','live-stats'].includes(act)){
+      document.querySelector('.lv-decision')?.scrollIntoView({block:'nearest'});
+      toast('Choisissez d’abord comment jouer la pénalité.');return true;
+    }
     if(['live-step','live-play','live-finish'].includes(act))selected=-1;
     switch(act){
       case 'live-step':stop();step(m);return true;
       case 'live-play':if(timer===null)play(m);else stop();break;
       case 'live-speed':speed=speed===4?1:speed*2;if(timer!==null)play(m);break;
       case 'live-finish':stop();Match.auto(m,side(m));Match.finish(m);save();break;
+      case 'live-tactic':
+        if(['defense','conquest','target'].includes(d.k)&&Object.hasOwn(Sport[d.k],d.v)){
+          (t.strategy??={})[d.k]=d.v;save();
+        }
+        break;
       case 'live-plan':
       case 'live-intensity':
         if(Match.change(m,side(m),act==='live-plan'?d.v:t.tactic,act==='live-intensity'?d.v:t.intensity))save();
@@ -246,7 +297,7 @@ const Live = (() => {
         break;
       default:return false;
     }
-    render();
+    if(['live-select','live-cancel','live-sub'].includes(act))render();else draw();
     if(['live-select','live-cancel','live-sub'].includes(act))
       document.querySelector(selected<0?'.lv-center':'.lv-right')?.scrollIntoView({block:'nearest'});
     return true;

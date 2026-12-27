@@ -48,9 +48,9 @@ function finishSeason(s) {
   assert.equal(s.week,53);
   assert.equal(Sim.tick(s),false);
   assert.equal(Sim.next(s),undefined);
-  assert.equal(s.cal.leagues.length,8);
+  assert.equal(s.cal.leagues.length,s.year===2026?12:14);
   for(const league of s.cal.leagues){
-    assert(league.teams.includes(league.champion),'Pas de champion en '+league.id);
+    assert(league.id.startsWith('NAT2')?s.teams[league.champion]?.league.startsWith('NAT2'):league.teams.includes(league.champion),'Pas de champion en '+league.id);
     assert(league.fixtures.every(f=>f.score?.length===2 && f.score.every(Number.isInteger)));
   }
 }
@@ -66,7 +66,7 @@ function contractsAndScouting(s) {
   assert(veteran);
   assert(Sim.transfer(s,veteran,Sim.cost(veteran),2*Sim.pay(veteran),2),'Contrat dépassant la retraite accepté');
 
-  const target=Sim.all(s).find(p=>p.club && p.club!==s.id && p.age<23 && p.pot-p.rating>10);
+  const target=Sim.all(s).find(p=>p.club && p.club!==s.id && p.age<23 && p.pot-p.rating>10 && !Business.unavailable(s,p) && p.rating<78);
   const scout=s.scouts[0],youth=s.scouts[1];
   const initial=Sim.range(s,target);
   assert(initial[0]<=target.pot && target.pot<=initial[1] && initial[0]<initial[1]);
@@ -99,7 +99,11 @@ function contractsAndScouting(s) {
   const director=s.staffPool.find(v=>v.role==='director' && v.quality===5);
   assert.equal(Sim.hire(s,director.id),'');
   assert.equal(s.director.id,director.id);
-  while(s.jobs.length && s.week<=6)advance(s);
+  while(s.jobs.length && s.week<=13)advance(s);
+  assert.equal(s.academy.filter(p=>p.nat==='KOR').length,0);
+  assert.equal(s.ylog.length,3);
+  assert(s.prospects.length>=2);
+  for(const q of [...s.prospects].slice(0,2))assert.equal(Youth.accept(s,q.p.id,true),'');
   assert.equal(s.jobs.length,0);
   const youthPlayers=s.academy.filter(p=>p.nat==='KOR');
   assert(youthPlayers.length>=2);
@@ -129,6 +133,25 @@ function longCareer() {
     const top=Sim.league(s,'TOP14'),up=Sim.league(s,'PROD2').champion;
     const down=Calendar.table(top).at(-1).id;
     const champion=Sim.league(s).champion;
+    const access=s.cal.cross.filter(f=>f.access);
+    assert.equal(access.length,2);
+    for(const f of access){
+      const high=Sim.league(s,f.access),low=Sim.league(s,s.teams[f.home].league);
+      assert.equal(Calendar.table(high).at(-2).id,f.away);
+      const final=low.fixtures.find(v=>v.stage==='Finale');
+      assert.equal(final.winner,low.champion);
+      assert.equal(f.home,final.winner===final.home?final.away:final.home);
+      assert(f.winner);
+    }
+    const n2=s.cal.cross.find(f=>f.stage==='N2 · Finale');
+    assert(n2?.winner);
+    assert(Rules.matches(s).every(f=>!!f.score));
+    const calendar=new Set();
+    for(const f of Rules.matches(s))for(const id of [f.home,f.away]){
+      const key=id+'-'+f.week;
+      assert(!calendar.has(key),key);
+      calendar.add(key);
+    }
     // Deux profils réellement observés sur la saison, avant remise à zéro.
     const young=Sim.all(s).filter(p=>p.age<28 && p.retire>p.age+1);
     const played=young.filter(p=>p.season.minutes>=750 && p.form>=6.5 && p.pot<99);
@@ -143,6 +166,15 @@ function longCareer() {
     assert.equal(s.history.length,year-2025);
     assert.equal(s.history[0].year,year);
     assert.equal(s.history[0].champion,champion);
+    for(const f of access){
+      assert.equal(s.teams[f.winner].league,f.access);
+      assert.equal(s.teams[f.winner===f.home?f.away:f.home].league,f.access==='TOP14'?'PROD2':'NAT');
+    }
+    assert.equal(s.teams[n2.home].league,'NAT');
+    assert.equal(s.teams[n2.away].league,'NAT');
+    assert.equal(Sim.league(s,'NAT').teams.length,16);
+    assert.equal(Sim.league(s,'TOP14').teams.length,14);
+    assert.equal(Sim.league(s,'PROD2').teams.length,16);
     assert.equal(s.teams[up].league,'TOP14');
     assert.equal(s.teams[down].league,'PROD2');
     assert(!s.watch.some(id=>!s.players[id]));
@@ -176,9 +208,12 @@ function longCareer() {
         names.add(p.name);
       }
     }
-    const intake=s.academy.filter(p=>p.generated===s.year);
+    assert(!s.academy.some(p=>p.generated===s.year),'Une candidature a été acceptée sans accord');
+    const intake=s.prospects.filter(q=>q.local&&q.p.generated===s.year).map(q=>q.p);
     assert.equal(intake.length,6);
     intake.forEach(checkAcademyName);
+    for(const p of intake.slice(0,3))assert.equal(Youth.accept(s,p.id,true),'');
+    for(const p of intake.slice(3))assert.equal(Youth.accept(s,p.id,false),'');
     if(s.year===2030){
       assert(Sim.squad(s).some(p=>p.generated>=2027),'Aucune relève en 2030');
       const snapshot=JSON.stringify(s);
@@ -227,7 +262,7 @@ function nationalCareer() {
   assert.equal(s.callups.length,36);
   checkSquad(s);
   advance(s);
-  console.log('Sélections · 12 groupes vérifiés, saison internationale et reprise en 2027 validées.');
+  console.log('Sélections · '+NATIONAL.length+' groupes vérifiés, saison internationale et reprise en 2027 validées.');
 }
 
 nationalCareer();

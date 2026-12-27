@@ -13,6 +13,11 @@ const Calendar = (() => {
       weeks: [...range(7,17), ...range(21,25), ...range(27,31), 34,38, ...range(40,46)],
       finals: [47,48,50], size: 16, qualify: 6
     },
+    NAT:{weeks:[...range(6,17),...range(21,27),...range(30,40)], finals:[42,44,46],size:16,qualify:6},
+    NAT2C:{weeks:[...range(7,17),...range(21,31)],finals:[],size:12,qualify:0},
+    NAT2D:{weeks:[...range(7,17),...range(21,31)],finals:[],size:12,qualify:0},
+    NAT2A:{weeks:[...range(7,17),...range(21,31)],finals:[],size:12,qualify:0},
+    NAT2B:{weeks:[...range(7,17),...range(21,31)],finals:[],size:12,qualify:0},
     PREM: {
       weeks: [13,14,15,16,17,21,23,24,25,28,29,30,31,38,40,43,46,48],
       finals: [50,52], size: 10, qualify: 4
@@ -115,8 +120,9 @@ const Calendar = (() => {
     const rows = new Map(league.teams.map(id => [id, {
       id, played:0, w:0, d:0, l:0, pf:0, pa:0, diff:0, tries:0, bonus:0, pts:0
     }]));
-    const french = league.id === 'TOP14' || league.id === 'PROD2';
-    const marginBonus = french || league.id === 'SR' || league.id === 'JPN';
+    const french = ['TOP14','PROD2','NAT','NAT2A','NAT2B','NAT2C','NAT2D'].includes(league.id);
+    const defensiveGap=['TOP14','PROD2'].includes(league.id)?5:7;
+    const marginBonus = french || league.id==='SOUTH' || league.id === 'SR' || league.id === 'JPN';
     for (const f of league.fixtures) {
       if (!f.score || f.stage !== regular) continue;
       for (let s = 0; s < 2; ++s) {
@@ -124,20 +130,40 @@ const Calendar = (() => {
         const scored = f.score[s], allowed = f.score[1-s], gap = scored-allowed;
         const tries = f.tries || [0,0];
         const attack = marginBonus ? tries[s]-tries[1-s] >= 3 : tries[s] >= 4;
-        const defence = gap < 0 && gap >= -(french ? 5 : 7);
+        const defence = gap < 0 && gap >= -defensiveGap;
         const bonus = Number(attack) + Number(defence);
         ++t.played;
         ++t[gap > 0 ? 'w' : gap < 0 ? 'l' : 'd'];
         t.pf += scored;
         t.pa += allowed;
         t.diff += gap;
-        t.tries += tries[s];
+        t.tries += tries[s]; if(french)t.tryDiff=(t.tryDiff||0)+tries[s]-tries[1-s];
         t.bonus += bonus;
         t.pts += (gap > 0 ? 4 : gap === 0 ? 2 : 0) + bonus;
       }
     }
-    return Array.from(rows.values()).sort((a,b) =>
-      b.pts-a.pts || b.diff-a.diff || b.w-a.w || b.tries-a.tries || b.pf-a.pf);
+    if(league.id==='SIX'&&league.international)for(const r of rows.values())if(r.w===5){r.pts+=3;r.bonus+=3}
+    for(const t of rows.values())t.pts-=league.deductions?.[t.id]||0;
+    const tie=new Map();
+    if(french)for(const f of league.fixtures){
+      if(f.stage!==regular||!f.score||rows.get(f.home).pts!==rows.get(f.away).pts)continue;
+      for(const [i,id] of [f.home,f.away].entries()){
+        const gap=f.score[i]-f.score[1-i],tries=f.tries||[0,0],td=tries[i]-tries[1-i];
+        const d=tie.get(id)||[0,0,0];
+        d[0]+=(gap>0?4:gap===0?2:gap>=-defensiveGap?1:0)+Number(td>=3);
+        d[1]+=gap;d[2]+=td;tie.set(id,d);
+      }
+    }
+    const compare=(a,b)=>{
+      if(b.pts!==a.pts)return b.pts-a.pts;
+      if(french){
+        const x=tie.get(a.id)||[0,0,0],y=tie.get(b.id)||[0,0,0];
+        const direct=y[1]-x[1]||y[2]-x[2];
+        return y[0]-x[0]||(defensiveGap===7?direct:0)||b.diff-a.diff||direct||b.tryDiff-a.tryDiff||b.pf-a.pf||b.tries-a.tries;
+      }
+      return b.diff-a.diff||b.w-a.w||b.tries-a.tries||b.pf-a.pf;
+    };
+    return Array.from(rows.values()).sort(compare);
   }
 
   function winner(f) {
@@ -148,7 +174,7 @@ const Calendar = (() => {
   }
 
   function update(league) {
-    if (league.champion != null) return league;
+    if (league.international||league.id.startsWith('NAT2')||league.champion != null) return league;
     if (league.teams.length === 1) {
       league.champion = league.teams[0];
       return league;
@@ -162,7 +188,11 @@ const Calendar = (() => {
       const offset = stage === 'Finale' ? 1 : stage === 'Demi-finale' ? 2 : 3;
       const week = spec.finals[spec.finals.length-offset];
       for (const pair of pairs) {
-        league.fixtures.push(fixture(week,last.round+1,stage,pair.slice().sort(seeding)));
+        const f=fixture(week,last.round+1,stage,pair.slice().sort(seeding));
+        if((stage==='Finale'&&['TOP14','PROD2','NAT'].includes(league.id))||(league.id==='TOP14'&&stage==='Demi-finale')){
+          f.neutral=true;f.venue=league.id==='TOP14'&&stage==='Finale'?'Stade de France':'Terrain neutre';
+        }
+        league.fixtures.push(f);
       }
     }
     if (last.stage === regular) {

@@ -1,0 +1,3 @@
+.fn .fn-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.fn h2+.fn-row{margin-top:14px}.fn details{padding:10px 0;border-top:1px solid var(--line)}.fn summary{font-weight:600;color:#c5b2ff;margin-bottom:8px}.fn details .row{padding-block:3px}.fn-player{display:block;color:var(--muted);padding:4px 0}.fn-player:hover{color:white}.fn input[type=checkbox]{accent-color:var(--purple);min-height:20px}.fn .cells{margin-bottom:8px}
+@media(max-width:550px){.fn .cells{grid-template-columns:repeat(2,1fr);gap:10px 0}.fn .cell:nth-child(3){border:0}.fn .fn-row .btn{width:100%}}

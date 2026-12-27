@@ -1,0 +1,19 @@
+.ct-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(224px,100%),1fr));border-top:1px solid var(--line);gap:1px;background:var(--line)}
+.ct-post{display:flex;flex-direction:column;align-items:flex-start;gap:12px;background:var(--panel);padding:17px 19px;min-width:0;overflow-wrap:anywhere}
+.ct-post h3,.ct-work h3{font-size:13px;font-weight:650;letter-spacing:-.15px}
+.ct-post>small{margin-top:-6px}
+.ct-post>:last-child{margin-top:auto}
+.ct-active{background:linear-gradient(145deg,#27213c,var(--panel))}
+.ct-active>div{width:100%;font-size:12px}
+.ct-active .avatar{width:31px;height:31px}
+.ct-active .btn{min-height:30px;padding:5px 12px}
+.ct-work label,.ct-person{border-top:1px solid var(--line);padding:11px 0}
+.ct-work label{cursor:pointer}
+.ct-work input{margin:0;min-height:17px;width:17px;accent-color:var(--purple)}
+.ct-work label:hover b,.ct-market summary{color:#c6adff}
+.ct-work label:has(input:checked) b{color:var(--mint)}
+.ct-market summary{margin-bottom:12px}
+.ct-person .stretch{min-width:min(170px,100%);overflow-wrap:anywhere}
+.ct-person .stretch>small{padding-left:46px;color:#c7afff}
+.ct-person .btn{flex-shrink:0}
+@media(max-width:550px){.ct-post{padding:14px}.ct-person .stretch{min-width:100%}.ct-person{justify-content:space-between}.ct-work .pill{max-width:99px}.ct-work label{gap:8px}.ct-work label b{font-size:12px}}

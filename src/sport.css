@@ -1,0 +1,27 @@
+/* Profils simulés et comparateur */
+.sp-profile summary,.sp-train summary {font-weight:620;color:#ddd5ff;line-height:1.55}
+.sp-profile summary span:last-child{float:right;color:var(--muted);font-size:12px}
+.sp-special{display:flex;gap:8px;align-items:center;font-size:12px}
+.sp-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px 20px;margin-block:20px}
+.sp-grid>div{display:grid;grid-template-columns:1fr auto;align-items:center;font-size:11.5px;gap:5px;color:#c1c0d3}
+.sp-grid b{color:#f2effe}
+.sp-grid .bar{grid-column:1/-1;height:4px;margin:0}
+.sp-train .field{font-size:12px;gap:6px}
+.sp-profile p,.sp-train p{line-height:1.5;font-size:12px}
+.sp-profile .sp-special .pill{min-width:max-content}
+.sp-search,.sp-pair,.sp-comp{display:grid;gap:14px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.sp-search input,.sp-search select{width:100%}
+.sp-pair{margin:18px 0}
+.sp-pair button{display:block;width:100%;height:100%;text-align:left;padding:13px;font-size:15px;font-weight:650;border-radius:8px;background:#55dfb711;color:var(--mint);border:1px solid #55dfb738}
+.sp-pair>div+div button{background:#9276ff1a;color:#c4aaff;border-color:#9276ff55}
+.sp-pair button:hover{background:#ffffff12}
+.sp-pair small{font-weight:500;line-height:1.5;margin-top:3px}
+.sp-radar{width:100%;max-height:265px}
+.sp-comp{align-items:center;gap:25px;padding:2px 6px}
+.sp-row{display:grid;grid-template-columns:1fr minmax(84px,1fr) 1fr;align-items:center;text-align:center;padding:8px 0;border-top:1px solid var(--line);font-size:12px}
+.sp-row span{color:var(--muted)}
+.sp-row b:first-child{text-align:left}
+.sp-row b:last-child{text-align:right}
+.sp-row b.pot{color:#c4aaff}
+@media(max-width:740px){.sp-comp,.sp-search{grid-template-columns:1fr;gap:12px}.sp-comp{padding:0}.sp-pair{gap:7px}.sp-pair button{font-size:13px;padding:9px}.sp-row{font-size:11.5px}.sp-pair small{font-size:11px}}
+@media(max-width:480px){.sp-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.sp-special{align-items:flex-start;flex-direction:column}.sp-profile summary span:last-child{font-size:11px}}
