@@ -1,4 +1,4 @@
-# Rugby Manager · Version 2.3
+# Rugby Manager · Version 3.0
 
 Dirige un club ou une sélection de rugby à XV, construis ton effectif et dispute autant de saisons que tu veux. Tu peux aussi cumuler les deux fonctions en cours de carrière.
 
@@ -6,11 +6,45 @@ Dirige un club ou une sélection de rugby à XV, construis ton effectif et dispu
 
 Ouvre `RugbyManager.html` dans un navigateur récent. Il contient les effectifs, les graphismes et le moteur du jeu. Tu peux jouer hors ligne. Si GitHub affiche la page du fichier, clique sur **Download raw file** en haut à droite. Pour poursuivre une ancienne partie, [exporte ta sauvegarde](#reprendre-une-carrière) avant de remplacer le fichier.
 
-![Le bureau du manager à Toulouse](docs/tableau-de-bord.png)
+![L’accueil du Stade Toulousain avant la réception de Bordeaux Bègles](docs/tableau-de-bord.png)
 
-[Direction](docs/direction.png) · [Infrastructures](docs/infrastructures.png) · [Dossiers des jeunes](docs/detection.png) · [Barrage d’accession](docs/barrage.png)
+[Composition](docs/composition.png) · [Entraînement](docs/entrainement.png) · [Profils remarqués](docs/generations.png)
 
-## Ce qui change en 2.3
+## Prendre en main la version 3.0
+
+Bascule entre **Accueil, Équipe, Recrutement, Compétitions, Club et Plus** avec les flèches gauche et droite ou les touches 1 à 6. Sur téléphone, balaie les tuiles. La touche **Échap** revient à la rubrique et **/** ouvre la recherche de joueurs.
+
+### Préparer le prochain match
+
+- Dans **Équipe → Composition**, clique sur deux joueurs pour les échanger entre le XV, le banc et les réservistes. Essaie un banc à 5 avants et 3 arrières ou à 6 avants et 2 arrières. **Couverture** permet de vérifier qui pourrait remplacer le 10 ou reprendre le but.
+- **Duel** compare deux joueurs sur les quatre dernières semaines. **Rotations** te permet de préparer une feuille pour chacune des quatre prochaines rencontres. Tu peux modifier les choix de l’adjoint et les enregistrer.
+- Dans **Équipe → Entraînement**, choisis attaque, défense, conquête ou récupération. Ajuste séparément l’intensité pour les titulaires, les remplaçants et les réservistes. Fais travailler tes 9 et 10 ensemble pour développer leurs automatismes. L’opposition du jeudi met tes réservistes à l’épreuve. Dans l’atelier de fin de match, entraîne tes joueurs à défendre une courte avance ou à chercher les derniers points.
+- Dans **Composition → Coaching**, programme par exemple l’entrée d’un pilier à la 60ᵉ minute ou plus tôt après deux mêlées perdues. En direct, tu confirmes ou refuses la proposition. En simulation, l’adjoint applique la consigne si les deux joueurs sont disponibles.
+- Dans **Équipe → Infirmerie**, ajuste la durée de jeu d’un joueur en reprise. Pendant trois semaines, sa charge diminue et sa récupération s’accélère. La limite initiale de 30 minutes peut être réglée de 20 à 80 minutes.
+
+### Repérer un talent exceptionnel
+
+Ouvre **Recrutement → Transferts**. Choisis l’année de naissance puis **Avis du staff → Profils remarqués**. Une icône en forme d’œil donne accès à un indice dans la fiche. Le même filtre existe dans ton effectif et ton centre de formation.
+
+Un seul joueur par génération peut dépasser 99 de général. Chaque été, les recruteurs suivent jusqu’à dix joueurs du même âge. Le joueur capable d’atteindre 100 conserve cette chance en grandissant, même s’il change de club. Sa projection publique reste sur 99.
+
+Au niveau 99, le dernier point demande au moins **600 minutes cette saison** et **6,9/10 de forme**. Ces conditions permettent de progresser, sans assurer la réussite. Un joueur à 100 renforce le collectif tant qu’il joue. Son influence cesse lors d’un remplacement ou d’une exclusion et ne se cumule pas avec celle d’un coéquipier à 100.
+
+### Lire les nouveaux prix
+
+Voici des exemples de simulation pour des joueurs de 26 ans sans marge de progression estimée. Les prix évoluent avec l’âge, la note et les perspectives du joueur.
+
+| Général | Valeur sportive | Indemnité indicative pour une saison de contrat |
+| --- | ---: | ---: |
+| 70 | 25 000 € | 13 000 € après arrondi |
+| 80 | 100 000 € | 50 000 € |
+| 90 | 400 000 € | 200 000 € |
+
+Un joueur libre ne coûte aucune indemnité. Les négociations tiennent aussi compte de la concurrence et des remplaçants disponibles chez le vendeur. Ton club peut réinvestir 80 % des ventes dans son enveloppe annuelle. Après une arrivée, il faut attendre 13 semaines pour revendre le joueur.
+
+**Club → Finances** distingue l’enveloppe de recrutement, la trésorerie et la marge salariale annuelle. Les indemnités de transfert et de prêt consomment l’enveloppe et la trésorerie. La prime de signature est payée directement sur la trésorerie.
+
+## Fonctions de la version 2.3
 
 - Dans le **Centre de formation**, tu peux de nouveau ouvrir la fiche de chaque espoir, le promouvoir ou le libérer. Les deux actions sont aussi accessibles dans la liste. Avant de signer, vérifie le salaire et la marge qui te restera.
 - Dans **Détection**, compare les deux derniers rapports sur un jeune. Tu vois les estimations de niveau et de potentiel à chaque date, ainsi que la date limite pour l’inviter.
@@ -31,7 +65,7 @@ Ouvre `RugbyManager.html` dans un navigateur récent. Il contient les effectifs,
 
 ## Infrastructures et plafond salarial
 
-Dans **Finances → Infrastructures**, chaque ligne indique ce que le club obtient aujourd’hui et ce que les travaux apporteront. Les chiffres ci-dessous correspondent au niveau 5, par rapport au niveau 1.
+Dans **Club → Infrastructures**, chaque ligne indique ce que le club obtient aujourd’hui et ce que les travaux apporteront. Les chiffres ci-dessous correspondent au niveau 5, par rapport au niveau 1.
 
 | Installation | Effet maximal |
 | --- | --- |
@@ -52,28 +86,30 @@ Le plafond salarial gagne chaque saison une marge égale à **6 % du plafond de 
 **Tu viens de perdre la finale de Pro D2 dans la version 1 ?** Exporte ta sauvegarde avant de passer à la saison suivante. La version 2 rétablit le barrage manquant si la carrière est encore dans la saison de la finale. Elle ne modifie pas les saisons déjà archivées.
 
 1. Dans l’ancien jeu, clique sur la disquette puis sur **Exporter la carrière (.json)**. Garde ce fichier comme copie de secours.
-2. Ouvre la version 2.3, clique sur la disquette puis sur **Importer une carrière**. Choisis ton fichier et vérifie le club et la saison avant de confirmer.
+2. Ouvre la version 3.0, clique sur la disquette puis sur **Importer une carrière**. Choisis ton fichier et vérifie le club et la saison avant de confirmer.
 3. Consulte **Calendrier** pour retrouver ton prochain match. La saison importée conserve son calendrier, avec le barrage éventuel. Les nouvelles divisions et coupes arrivent au changement de saison.
+
+**Pour les sauvegardes 2.x**, les contrats signés, la trésorerie et les transactions passées sont conservés. Les offres de transfert en cours sont réévaluées. Les options d’achat déjà signées restent au prix convenu et peuvent être levées avec la trésorerie disponible, sous réserve de marge salariale. Les nouvelles charges de fonctionnement sont introduites sur trois saisons.
 
 Les parties de la version 2.2 restent compatibles. Les anciens bilans conservent leurs totaux. Le détail des minutes est disponible pour les actions jouées en 2.3. Pour les dossiers de détection déjà ouverts, la comparaison apparaît à la prochaine observation.
 
 Pour une partie importée de la version 2.1, le suivi des flux financiers commence à la date de reprise.
 
-Le jeu enregistre automatiquement ta progression dans le navigateur. Dans **Ma carrière**, tu disposes aussi de cinq emplacements. **Épingler** conserve une copie à une date précise. **Synchroniser** met à jour un emplacement à mesure que tu joues. Exporte régulièrement un fichier JSON, surtout avant de déplacer le jeu, de changer de navigateur ou d’effacer les données locales.
+Le jeu enregistre automatiquement ta progression dans le navigateur. Dans **Plus → Sauvegardes**, tu disposes aussi de cinq emplacements. **Épingler** conserve une copie à une date précise. **Synchroniser** met à jour un emplacement à mesure que tu joues. Exporte régulièrement un fichier JSON, surtout avant de déplacer le jeu, de changer de navigateur ou d’effacer les données locales.
 
 ## Choisir ton équipe
 
-À la première ouverture sans sauvegarde, tu diriges Toulouse avant la réception de Bordeaux Bègles. Pour commencer en juillet 2026, choisis **Nouvelle carrière** dans le menu latéral.
+À la première ouverture sans sauvegarde, tu diriges Toulouse avant la réception de Bordeaux Bègles. Pour commencer en juillet 2026, choisis **Plus → Nouvelle carrière**.
 
 - **En club**, choisis parmi 117 équipes de Top 14, Pro D2, Nationale, Nationale 2, Premiership, United Rugby Championship, Super Rugby Pacific et Japan Rugby League One.
 - **Pour créer ton club**, choisis la division, déplie **Créer mon club à la place d’une équipe**, saisis son nom et personnalise ses couleurs, son écusson, son stade et son budget. Clique ensuite sur le club à remplacer. Tu récupères son effectif, ses droits sportifs et son calendrier.
 - **En sélection**, choisis l’une des 24 nations dans Six Nations, Rugby Championship ou Ligue internationale. Ouvre **Sélection** pour convoquer ou écarter des joueurs et composer un groupe de 23 à 36 internationaux.
 
-**Pour cumuler les deux fonctions**, commence en club. Après au moins cinq rencontres de championnat, atteindre l’objectif de classement ou gagner au moins 55 % des matchs peut attirer une fédération. Consulte **Mon parcours** et accepte une offre de sélection. Le bouton **Passer à…** permet de changer de banc. Si les deux équipes jouent la même semaine, l’adjoint prend en charge celle que tu laisses inactive.
+**Pour cumuler les deux fonctions**, commence en club. Après au moins cinq rencontres de championnat, atteindre l’objectif de classement ou gagner au moins 55 % des matchs peut attirer une fédération. Consulte **Plus → Ma carrière** et accepte une offre de sélection. Le bouton **Passer à…** permet de changer de banc. Si les deux équipes jouent la même semaine, l’adjoint prend en charge celle que tu laisses inactive.
 
 ## Trouver des jeunes pour ton centre
 
-1. Dans **Staff**, choisis **Nouvelle mission** auprès d’un recruteur disponible. Deux recruteurs peuvent travailler en parallèle.
+1. Dans **Équipe → Staff**, choisis **Nouvelle mission** auprès d’un recruteur disponible. Deux recruteurs peuvent travailler en parallèle.
 2. Sélectionne **Jeunes**, puis le pays et le profil recherché. Sans pays précisé, le recruteur travaille dans celui du club. Une mission de 3, 6 ou 9 mois coûte respectivement 240, 480 ou 720 k€, payés au départ.
 3. Utilise **Continuer** pour consulter chaque rapport dans **Détection**, toutes les quatre semaines. La simulation jusqu’en juin peut laisser expirer des dossiers.
 4. **Inviter au centre** intègre le jeune. **Observer** affine l’estimation de son potentiel et réduit le risque qu’il signe ailleurs. **Refuser** ferme son dossier. Les dossiers de mission expirent huit semaines après le dernier rapport.
@@ -88,13 +124,13 @@ Dans **Transferts**, filtre les joueurs et ajoute tes cibles aux favoris avec l�
 
 Dans **Finances**, distingue le budget disponible pour les indemnités et les dépenses du club de la marge salariale annuelle. Les offres sont exprimées en milliers d’euros. Pour un salaire annuel de 180 000 €, saisis `180`. Un joueur peut refuser le projet sportif même si tu as les moyens de le payer. Pour un jeune en manque de temps de jeu, essaie un prêt avec option d’achat.
 
-Le général mesure le niveau actuel sur 99. Le potentiel indique la limite de progression estimée. En juillet, le potentiel des jeunes professionnels évolue selon leur temps de jeu, leur forme et leur développement. Les joueurs prennent leur retraite entre 38 et 42 ans. Des générations fictives portant des noms adaptés à leur pays prennent la relève, sans limite fixe de saisons.
+Le général mesure le niveau actuel du joueur. Le potentiel est la projection du staff. En juillet, le potentiel des jeunes professionnels évolue selon leur temps de jeu, leur forme et leur développement. Les joueurs prennent leur retraite entre 38 et 42 ans. Des générations fictives portant des noms adaptés à leur pays prennent la relève, sans limite fixe de saisons.
 
 ## Jouer une rencontre
 
-Dans **Composition**, **Optimiser** propose 23 joueurs. Vérifie le banc, le capitaine et le buteur. Clique sur **Jouer le match** puis **Coup d’envoi**. En direct, adapte les consignes, effectue tes changements dans **Mon XV** ou délègue avec **Simuler la fin**. Clique sur **Retour au bureau** pour valider la journée.
+Dans **Composition**, **Optimiser** propose 23 joueurs. Vérifie le banc, le capitaine et le buteur. Clique sur **Jouer le match** puis **Coup d’envoi**. En direct, adapte les consignes, effectue tes changements dans **Mon XV** ou délègue avec **Simuler la fin**. Clique sur **Retour à l’accueil** pour valider la journée.
 
-Retrouve les scores dans **Calendrier → Résultats** et suis les compétitions européennes, les tournées et la Coupe du monde dans **Coupes et tournées**. La boîte de réception regroupe notamment les conseils de l’adjoint et les propositions à examiner.
+Retrouve les scores dans **Compétitions → Résultats** et suis les compétitions européennes, les tournées et la Coupe du monde dans **Coupes et tournées**. La boîte de réception regroupe notamment les conseils de l’adjoint et les propositions à examiner.
 
 ## Monter en division supérieure
 
@@ -120,7 +156,7 @@ Depuis le dossier `RugbyManager`, avec Python 3 et une version récente de Node.
 
 ```sh
 python3 tools/build.py
-for file in tests/*.test.js; do node "$file" || exit 1; done
+node --test --test-concurrency=2 tests/*.test.js
 ```
 
 Les blasons et l’illustration du stade sont des créations originales. Les icônes proviennent de [Lucide](assets/lucide-LICENSE.txt). Les polices [Inter](assets/inter-OFL.txt) et [Barlow Condensed](assets/barlowcondensed-OFL.txt) sont intégrées sous licence SIL Open Font License.

@@ -30,9 +30,9 @@ const Sim=(()=>{
  const pool=(s,t=team(s))=>all(s).filter(p=>eligible(p,t));
  const squad=s=>team(s).national?s.callups.map(id=>s.players[id]).filter(Boolean):pool(s);
  const active=p=>!p.injury;
- const value=p=>Math.max(20,Math.round((45+Math.pow(Math.max(0,p.rating-51),2)*.85)*(p.age<23?1.32:p.age>34?.43:p.age>30?.8:1)*(1+Math.min(15,p.pot-p.rating)*.033)/5)*5);
- const pay=p=>Math.max(20,Math.round((30+Math.pow(Math.max(0,p.rating-52),2)*.37)*(p.age<22?.74:1)/5)*5);
- const cost=p=>p.club?Math.round(value(p)*(1+Math.min(3,p.contract-1)*.07)):0;
+ const value=p=>Pricing.value(p);
+ const pay=p=>Pricing.wage(p);
+ const cost=p=>Pricing.cost(p);
  const wages=s=>squad(s).reduce((a,p)=>a+p.wage,0);
  const priority=p=>p.rating-(100-p.fitness)*.23+(p.form-6.5)*1.5;
  const front=['PR','HK','LK','BR'];
@@ -155,7 +155,7 @@ const Sim=(()=>{
  }
  function create(id='stade-toulousain',manager='Alex Martin',seed=74183){
    const teams=Object.fromEntries([...DATA.clubs,...NATIONAL].map(t=>[t.id,{...t}]));
-   const s={version:2,id,manager,rng:seed,year:2026,week:1,teams,players:{},uid:0,mail:0,line:[],callups:[],history:[],tactic:'balanced',intensity:'normal',training:'balanced',
+   const s={version:2,marketModel:3,id,manager,rng:seed,year:2026,week:1,teams,players:{},uid:0,mail:0,line:[],callups:[],history:[],tactic:'balanced',intensity:'normal',training:'balanced',
      academy:[],jobs:[],news:[],watch:[],reports:{},staffPool:[],moves:[],ledger:[],focus:'',last:null,live:null};
    const t=team(s);
    addPlayers(s,DATA.players,false);
@@ -169,7 +169,7 @@ const Sim=(()=>{
    Rules.create(s);
    s.budget=t.national?1300:Math.round((1000+(t.power-65)*190)/50)*50;
    s.cap=t.national?0:wages(s)+Math.round(s.budget*.42);
-   makeAcademy(s);Office.init(s);
+   makeAcademy(s);Office.init(s);Generations.annual(s);
    notify(s,'Direction','Bienvenue, '+manager,'Vous prenez les commandes de '+t.name+'. Préparez votre première feuille de match et désignez votre capitaine. Vous pourrez enchaîner les saisons sans limite fixe.','lineup');
    notify(s,'Encadrement',t.national?'Votre liste des 36':'Promotion du centre 2026',t.national?'Le staff a préparé un groupe initial. Vous pouvez rappeler ou écarter des internationaux tout au long de la saison.':'Six jeunes ont rejoint le centre. La fourchette de potentiel s’affine grâce à votre responsable de formation.',t.national?'market':'academy');
    notify(s,'Analyse','Rapport sur le prochain adversaire','Le staff vous propose un XV de départ. Le jeu au près sollicite les avants, le grand large exploite les espaces et l’occupation privilégie le pied.','tactics');
@@ -193,7 +193,8 @@ const Sim=(()=>{
    const bonus=terms.bonus||0;
    if(!Number.isInteger(bonus)||bonus<0||bonus+amount>Math.max(0,s.budget))return 'Budget insuffisant, prime incluse.';
    if(!Number.isInteger(years)||years<1||years>5||!Number.isInteger(amount)||!Number.isInteger(salary)||amount<0||salary<1||years>p.retire-p.age)return 'Durée ou montant incorrect. Vérifiez la date de retraite.';
-   if(amount>Math.max(0,s.budget))return 'Budget de recrutement insuffisant.';
+   if(!fee&&amount)return 'Aucune indemnité à verser.';
+   if(amount>Pricing.room(s))return 'Enveloppe de recrutement insuffisante.';
    if(wages(s)+salary-(renew?p.wage:0)>s.cap)return 'Plafond salarial dépassé.';
    const floor=Business.salaryFloor(s,p,years,terms);
    if(salary<floor)return 'L’agent réclame au moins '+floor+' k€ par an.';
@@ -209,6 +210,7 @@ const Sim=(()=>{
  }
  function sell(s,p){
    if(p.loan)return 'Ce joueur est prêté.';
+   if(Business.saleDelay(s,p))return 'Transfert récent. Ce joueur doit rester au club pendant 13 semaines.';
    if(p.club!==s.id||squad(s).length<=30)return 'Gardez au moins 30 joueurs.';
    if(!p.injury&&squad(s).filter(active).length<=23)return 'Gardez 23 joueurs en état de jouer.';
    const fee=Math.round(cost(p)*.77);
@@ -268,6 +270,7 @@ const Sim=(()=>{
    return '';
  }
  function range(s,p){
+   if(p.rating===100)return [99,99];
    if(p.club===s.id||s.callups.includes(p.id))return [p.pot,p.pot];
     let detail=s.reports[p.id]||0;
     if(s.academy.includes(p))detail=Math.min(100,s.director.quality*10+((s.year-2026)*52+s.week-p.entered)*2);
@@ -292,11 +295,12 @@ const Sim=(()=>{
     const available=new Set(by[id].filter(active).map(p=>p.id));
     const ai=!owner&&typeof Rival!=='undefined'?Rival.plan(s,id,by,opponent):null;
     const ids=owner&&owner.line.length===23&&owner.line.every(k=>available.has(k))?owner.line:ai?.ids||optimal(by[id]);
-    const lineup=ids.map(k=>s.players[k]).map(({id,name,rating,fitness,pos,age,form,morale})=>({id,name,fitness,pos,age,rating:clamp(rating+Math.round(form-6.5+((morale??70)-70)/18),40,99)}));
+    const lineup=ids.map(k=>s.players[k]).map(({id,name,rating,fitness,pos,age,form,morale})=>({id,name,fitness,pos,age,...(rating===100?{leader100:true}:{}),rating:clamp(rating+Math.round(form-6.5+((morale??70)-70)/18),40,rating===100?100:99)}));
     const gamePlan=owner||ai;
     const side=Sport.side(s,{id,name:t.name,lineup,manual:manual&&us,tactic:gamePlan?.tactic||pick(s,Object.keys(PLANS)),intensity:gamePlan?.intensity||'normal',captain:gamePlan&&ids.includes(gamePlan.captain)?gamePlan.captain:ids[7],kicker:gamePlan&&ids.includes(gamePlan.kicker)?gamePlan.kicker:ids[9]},!!owner);
     if(ai){side.strategy=ai.strategy;side.rival=true}
     if(owner&&!t.national&&typeof Coaching!=='undefined')Coaching.side(s,side);
+    if(owner){Training.side(s,side);MatchPlan.attach(s,side)}
     return side;
  }
  function ensure(s){
@@ -326,6 +330,7 @@ const Sim=(()=>{
    f.score=m.score;f.tries=m.tries;
    f.winner=m.winner<0?null:[f.home,f.away][m.winner];
    if(m.shootout)f.shootout=m.shootout;
+   Training.match(s,m);
    Relations.match(s,f,m,used);
    const ours=[f.home,f.away].includes(s.id),second=s.alt&&[f.home,f.away].includes(s.alt.id);
    for(const [side,v] of [m.home,m.away].entries()){
@@ -344,7 +349,7 @@ const Sim=(()=>{
        p.fitness=Math.round(clamp(p.fitness-who.minutes*(v.intensity==='high'?.39:v.intensity==='low'?.24:.31),34,100));
        used.add(p.id);
        if(rand(s)<.018*Sport.injury(p)*who.minutes/60*(v.intensity==='high'?1.5:1)){
-          p.injury=int(s,2,6);
+          p.injury=int(s,2,6);delete p.returnPlan;
           if(p.club===s.id||s.callups.includes(p.id))notify(s,'Infirmerie',p.name+' indisponible','Retour estimé dans '+p.injury+' semaines. Le staff remplace automatiquement les blessés sur la feuille de match.','squad');
        }
      }
@@ -364,29 +369,43 @@ const Sim=(()=>{
    if(p.injury){
      const medical=(p.club===s.id||academy)?Finance.effect(s,'medical'):0;
      const faster=p.injury>=2&&medical>0&&rand(s)*100<medical;
-     p.injury=Math.max(0,p.injury-(faster?2:1));p.fitness=Math.min(100,p.fitness+6);return;
+     p.injury=Math.max(0,p.injury-(faster?2:1));p.fitness=Math.min(100,p.fitness+6);
+     if(!p.injury&&own&&!academy)MatchPlan.recovered(s,p);
+     return;
    }
-   const recover=({physical:13,skills:18,rest:29,youth:19,balanced:20})[training];
+   const recovering=!!p.returnPlan;
+   const session=recovering?{recover:23,method:.65}:own&&!academy?Training.session(s,p):null;
+   const recover=session?.recover??({physical:13,skills:18,rest:29,youth:19,balanced:20})[training];
    p.fitness=Math.min(100,p.fitness+recover+int(s,-1,2));
    if(p.training==='recovery')p.fitness=Math.min(100,p.fitness+6);
-   if(p.rating>=p.pot||p.age>=34)return;
+   if(recovering)MatchPlan.rehab(s,p);
+   const exceptional=Generations.chosen(s,p);
+   if(p.rating>=Generations.ceiling(s,p)||(!exceptional&&p.age>=34))return;
    const rate=p.age<=21?.054:p.age<=24?.042:p.age<=28?.023:.012;
-   const method=training==='rest'?.5:training==='youth'?(p.age<=23?1.5:.65):training==='skills'?1.17:training==='physical'?1.1:1;
+   const method=session?.method??(training==='rest'?.5:training==='youth'?(p.age<=23?1.5:.65):training==='skills'?1.17:training==='physical'?1.1:1);
    const improvement=academy?Finance.effect(s,'academy'):p.club===s.id?Finance.effect(s,'training'):0;
    let factor=Sport.growth(p)*(academy?.95+s.director.quality*.21:1)*(1+improvement/100);
-   if(p.training==='growth')factor*=1.24;
+   if(!recovering&&p.training==='growth')factor*=1.24;
    if(p.training==='recovery')factor*=.60;
-   if(p.training==='growth'&&s.week%2===0)p.fitness=Math.max(40,p.fitness-4);
+   if(!recovering&&p.training==='growth'&&s.week%2===0)p.fitness=Math.max(40,p.fitness-4);
    // Les derniers points sont les plus difficiles à gagner. Un joueur sans
    // club ni convocation ne dispose pas d’un programme professionnel.
    const mastery=clamp((100-p.rating)/23,.18,1)**.92;
    const access=own||p.club?1:p.season.minutes?.42:.12;
-   p.growth+=rate*method*factor*mastery*access*(.82+rand(s)*.36)*(1+Math.min(1,p.season.minutes/850)*.68);
-   if(p.growth>=1){p.rating++;p.growth-=1;}
+   const normal=rate*mastery*access*(1+Math.min(1,p.season.minutes/850)*.68);
+   const development=exceptional?Generations.growth(p,academy):normal;
+   if(!development)return;
+   p.growth+=development*method*factor*(.82+rand(s)*.36);
+   if(p.growth>=1){
+     p.rating++;p.growth-=1;
+     p.pot=Math.min(99,Math.max(p.pot,p.rating));
+     if(p.rating===100&&own)notify(s,'Encadrement',p.name+' atteint le sommet','Son influence renforce le collectif tant qu’il joue.','lineup');
+   }
  }
  function tick(s){
    if(s.week>52||s.live&&!s.live.done)return false;
    ensure(s);
+   Rotations.begin(s);
    const by=index(s), used=new Set();
    const fixtures=[];
    for(const f of Rules.matches(s))
@@ -425,6 +444,7 @@ const Sim=(()=>{
    }
    Economy.week(s);
    if(s.alt){Office.swap(s);reports(s);ensure(s);Office.swap(s)}
+   Rotations.week(s);
    ++s.week;
    if(s.week===40){
      const due=squad(s).filter(p=>p.age+1>=p.retire);
@@ -461,6 +481,8 @@ const Sim=(()=>{
     p.rating=Math.max(42,p.rating-int(s,p.age>=35?2:0,p.age>=35?5:2));
     p.pot=Math.max(p.rating,Math.min(p.pot,p.rating+Math.max(33-p.age,0)));
    }
+   p.pot=Math.min(99,p.pot);
+   delete p.returnPlan;
    p.age++;Sport.year(s,p);p.initial=p.rating;p.initialPot=p.pot;p.season=blank();p.form=6.5;p.fitness=100;p.injury=0;
  }
  function newSeason(s){
@@ -520,7 +542,7 @@ const Sim=(()=>{
    if(t.national)cash(s,550,'Dotation annuelle');
 
    Rules.create(s,s.cal);
-   Office.open(s);
+   Office.open(s);Generations.annual(s);
    if(typeof Coaching!=='undefined')Coaching.year(s);
    notify(s,'Carrière','Nouvelle saison '+s.year+' – '+(s.year+1),retired+' retraites dans le monde. '+(summary.retirees.length?'Départs chez nous : '+summary.retirees.join(', ')+'. ':'')+s.teams[up].short+' monte en Top 14, '+s.teams[down].short+' descend en Pro D2.','history');
    if(!t.national)notify(s,'Formation','Six candidatures locales à examiner','Vous disposez de seize semaines pour choisir les jeunes à inviter. Les espoirs de 22 ans non promus ont été libérés.','youth');

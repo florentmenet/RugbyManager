@@ -26,6 +26,7 @@ const Mercato=(()=>{
   const person=p=>`<button class="row stretch" data-act="player" data-id="${p.id}">${rating(p.rating)}<span><b>${esc(p.name)}</b><small>${POS[p.pos]} · ${p.age} ans</small></span></button>`;
   function loanInfo(p){
     return `<p>Prêt de ${esc(s.teams[p.loan.from]?.name)} · ${Math.max(0,p.loan.end-Business.day(s))} sem. restantes · ${cash(p.wage)}/an à votre charge.</p>
+      ${p.loan.legacy?'<small>Option signée avant la mise à jour. La trésorerie et la masse salariale suffisent pour la lever.</small>':''}
       ${p.loan.option?btn('mc-option','Lever l’option · '+cash(p.loan.option),'hand-coins','',p.id):tag('Sans option d’achat')}`;
   }
   function status(p){
@@ -54,7 +55,7 @@ const Mercato=(()=>{
   function afterOffer(p,o){
     const money=s.budget-o.fee-o.bonus,room=s.cap-Sim.wages(s)+(p.club===s.id?p.wage:0)-o.pay;
     const metric=(title,x)=>`<div><small>${title}</small><b class="${x<0?'negative':''}">${num(x)} k€</b></div>`;
-    return metric('Budget restant',money)+metric('Marge par an',room)+metric('Coût sur '+o.years+' an'+(o.years>1?'s':''),o.pay*o.years+o.fee+o.bonus);
+    return metric('Transferts restants',Math.min(Pricing.room(s)-o.fee,money))+metric('Trésorerie',money)+metric('Marge par an',room)+metric('Coût sur '+o.years+' an'+(o.years>1?'s':''),o.pay*o.years+o.fee+o.bonus);
   }
   function deal(p,mode='initial'){
     const renew=p.club===s.id,err=Business.unavailable(s,p);
@@ -70,6 +71,7 @@ const Mercato=(()=>{
     const preset=(key,label)=>btn('mc-'+key,label,'',mode===key?'primary':'',p.id);
     return identity(p)+`<div class="mc-neg" data-player="${p.id}">
       ${previous}
+      ${renew?'':'<small>Valeur sportive · '+cash(Sim.value(p))+' &nbsp; / &nbsp; Indemnité estimée · '+cash(Sim.cost(p))+'</small>'}
       <div class="row wrap between"><b>${pref.label} · ${pref.years} an${pref.years>1?'s':''} souhaité${pref.years>1?'s':''}</b>${tag(seller.label)}</div>
       <p>${pref.description}${seller.competition?' '+esc(s.teams[seller.competition.to].short)+' propose déjà '+num(seller.competition.fee)+' k€.':''}</p>
       <div class="row wrap mc-presets">${preset('initial',n?'Contre-offre':'Demandes')+preset('cash','Sans prime')+preset('cap','Salaire réduit')}</div>

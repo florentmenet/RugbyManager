@@ -117,6 +117,7 @@ const Business=(()=>{
    if(![amount,pay,years,bonus].every(Number.isSafeInteger)||amount<0||bonus<0||pay<1||years<1||years>Math.min(5,p.retire-p.age))return 'Montant ou durée incorrects.';
    if((renew||!p.club)&&amount)return 'Aucune indemnité à verser.';
    if(amount+bonus>Math.max(0,s.budget))return 'Budget insuffisant, prime incluse.';
+   if(amount>Pricing.room(s))return 'Enveloppe de recrutement insuffisante.';
    if(Sim.wages(s)+pay-(renew?p.wage:0)>s.cap)return 'Plafond salarial dépassé.';
    if(terms.role&&!Object.hasOwn(roles,terms.role))return 'Rôle inconnu.';
    const offer={fee:amount,pay,years,bonus,role:terms.role||'rotation',clause:!!terms.clause,rise:!!terms.rise,negotiated:true};
@@ -185,7 +186,8 @@ const Business=(()=>{
    const wage=Math.ceil(p.wage*share/100);
    if(Sim.wages(s)+wage>s.cap)return 'Plafond salarial dépassé.';
    const price=Math.round(Sim.cost(p)*.065);
-   if(s.budget<price)return 'Budget insuffisant.';
+   if(Pricing.room(s)<price)return 'Budget de prêt insuffisant.';
+   Economy.move(s,p,p.club,s.id,price);Pricing.move(s,p.club,s.id,price);
    Sim.cash(s,-price,'Prêt de '+p.name);
    p.loan={from:p.club,wage:p.wage,option:option?Math.ceil(Sim.cost(p)*1.12):0,end:Math.min(day(s)+length,s.year*52+52)};
    delete p.neg;p.wage=wage;p.club=s.id;s.deals=s.deals.filter(x=>x.id!==p.id);p.morale=74;
@@ -195,14 +197,19 @@ const Business=(()=>{
  function redeem(s,p){
    const price=p.loan?.option;
    if(!price||!interest(Sim.team(s),p))return 'Ce joueur ne souhaite pas s’engager définitivement.';
-   if(s.budget<price||Sim.wages(s)-p.wage+p.loan.wage>s.cap)return 'Budget ou marge salariale insuffisants.';
+   const available=p.loan.legacy?s.budget:Pricing.room(s);
+   if(available<price||Sim.wages(s)-p.wage+p.loan.wage>s.cap)return 'Budget ou marge salariale insuffisants.';
    Sim.cash(s,-price,'Option de '+p.name);Office.transfer(s,p,p.loan.from,s.id,price);p.wage=p.loan.wage;delete p.loan;delete p.development;p.contract=Math.min(3,p.retire-p.age);
    return '';
  }
+ // Une vente éclair après prolongation du contrat à l'arrivée permettrait
+ // de créer une plus-value en boucle sans jamais payer un mois de salaire.
+ const saleDelay=(s,p)=>p.lastMove==null?0:Math.max(0,13-(day(s)-p.lastMove));
  function send(s,p,t,fee,voluntary){
    if(!t||!p||p.loan||!p.club||p.club===t.id||!interest(t,p))return 'Transfert impossible.';
    if(!Economy.canBuy(s,t,p,fee))return 'Le club acheteur ne peut plus financer cette offre.';
    if(p.club===s.id){
+     if(saleDelay(s,p))return 'Transfert récent. Ce joueur doit rester au club pendant 13 semaines.';
      if(!voluntary||Sim.squad(s).filter(q=>!q.injury&&q!==p).length<23||Sim.squad(s).length<=30)return 'Effectif trop réduit.';
      Sim.cash(s,fee,'Cession de '+p.name);
    }
@@ -223,7 +230,7 @@ const Business=(()=>{
    }
    s.deals=s.deals.filter(d=>d.end>now&&s.players[d.id]?.club===d.from);
    if(s.week%5||s.week>=50)return;
-   const roster=Sim.squad(s),available=roster.filter(p=>!p.loan&&!s.deals.some(d=>d.id===p.id)&&p.age+1<p.retire);
+   const roster=Sim.squad(s),available=roster.filter(p=>!p.loan&&!saleDelay(s,p)&&!s.deals.some(d=>d.id===p.id)&&p.age+1<p.retire);
    const clubs=Object.values(s.teams).filter(t=>!t.national&&t.id!==s.id);
    const all=Sim.all(s),lists={};
    for(const p of all)if(p.club)(lists[p.club]??=[]).push(p);
@@ -249,5 +256,5 @@ const Business=(()=>{
       c.start=day(s);c.games=0;
     }
  }
- return {profile,salaryFloor,negotiation,seller,proposal,counterSale,interest,marketInterest,lower,limit,rep,needs,unavailable,refusal,sign,bid,loan,redeem,week,send,close,roles,day};
+ return {saleDelay,profile,salaryFloor,negotiation,seller,proposal,counterSale,interest,marketInterest,lower,limit,rep,needs,unavailable,refusal,sign,bid,loan,redeem,week,send,close,roles,day};
 })();

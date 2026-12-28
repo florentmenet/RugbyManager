@@ -18,8 +18,8 @@ const Economy=(()=>{
   function account(s,t,list){
     if(t.market?.year===s.year)return t.market;
     const old=t.market,base=ceiling(s,t),rep=Business.rep(t),style=Array.from(t.id).reduce((a,c)=>a+c.charCodeAt(0),0)%styles.length;
-    const carry=old?Math.min(base*.14,Math.max(0,old.funds)*.35):0;
-    const funds=Math.round(base*(.095+rep*.048)+carry);
+    const carry=old?Math.min(base*.025,Math.max(0,old.funds)*.2):0;
+    const funds=Math.round(Pricing.allocation(s,t)+carry);
     const payroll=wage(list);
     return t.market={year:s.year,style,funds,start:funds,purchases:0,sales:0,
       cap:Math.round(Math.max(base*(.86+rep*.046),payroll+base*.055))};

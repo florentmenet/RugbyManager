@@ -125,7 +125,13 @@ const Finance=(()=>{
    const w=Math.min(51,s.week-1);
    a.periods[3*Math.floor(w/13)+Math.min(2,Math.floor(w%13/4))]+=n;
  }
- const maintenance=(s,b)=>b.seats*.032+Object.keys(fac).length*12+Object.keys(fac).reduce((a,c)=>a+s.facility[c]*9,0);
+ // Frais de structure en dehors de la masse salariale sportive (déplacements,
+ // organisation, salariés administratifs). Montée progressive après import.
+ const maintenance=(s,b)=>{
+   const t=Sim.team(s),k=scale(t),base=b.seats*.032+Object.keys(fac).length*12+Object.keys(fac).reduce((a,c)=>a+s.facility[c]*9,0);
+   const operations=(ceilCap(s,t)*(.24+.27*k)+b.seats*.045)*Math.min(1,k*2.1);
+   return base+operations*(b.legacyYear?clamp((s.year-b.legacyYear)/3,0,1):1);
+ };
  const rights=(s,b)=>ceilCap(s,Sim.team(s))*.66*(b.factor||1);
  const partners=(s,b)=>base(s)*(b.sponsor===-1?.78:offers[b.sponsor][1]*b.bonus);
  function attendance(s,b,f){
@@ -174,7 +180,7 @@ const Finance=(()=>{
       <div class="cashflow" role="img" aria-label="Variation de trésorerie par période">${a.periods.map((n,i)=>`<div title="${labels[i]} · ${cash(n)}"><div class="plot"><i class="${n<0?'debit':''}" style="height:${48*Math.abs(n)/peak}%"></i></div><small>${labels[i]}</small></div>`).join('')}</div>
       <div class="cf-legend"><span class="positive">● Excédent</span><span class="negative">● Déficit</span><b>Cumul · ${cash(net)}</b></div>
       <details open><summary>Projection jusqu’en juin · ${plan.games} match(s) à domicile</summary>
-      ${row('Droits, partenaires et soutien',plan.income)}${row('Billetterie et boutique',plan.gates)}${row('Salaires des joueurs',-plan.wages)}${row('Salaires des techniciens',-plan.salary)}${row('Entretien',-plan.fixed)}
+      ${row('Droits, partenaires et soutien',plan.income)}${row('Billetterie et boutique',plan.gates)}${row('Salaires des joueurs',-plan.wages)}${row('Salaires des techniciens',-plan.salary)}${row('Structure et entretien',-plan.fixed)}
       <p>Estimation à effectif et fréquentation prévus, avant primes futures, nouveaux transferts et mise en réserve. Les phases finales encore indéterminées sont exclues.${a.week>1?' Suivi à partir de la semaine '+a.week+'.':''}</p>
       ${b.advance?`<p>Retenue sur la prochaine dotation de juillet · ${cash(b.advance)}.</p>`:''}</details>
       <details><summary>Réserve et bilans annuels · ${b.history.length} saison(s)</summary>
@@ -202,7 +208,7 @@ const Finance=(()=>{
    book(s,'Salaires des joueurs',-due);b.accrued-=due*52;
    const aid=Math.min(b.cover||0,Math.max(0,Sim.wages(s)-ceilCap(s,t)));
    if(aid)book(s,'Soutien aux contrats hérités',aid*fraction);
-   book(s,'Entretien du club',-maintenance(s,b)*fraction);
+   book(s,'Structure et entretien du club',-maintenance(s,b)*fraction);
    if(s.budget<0&&b.reserve>0){
      const n=Math.min(-s.budget,b.reserve);
      b.reserve-=n;book(s,'Couverture par la réserve',n);
@@ -241,9 +247,16 @@ const Finance=(()=>{
    return Math.round((100+s.facility[k]**2*125)*Math.sqrt(scale(Sim.team(s))));
  }
  const upgrade=(k,title)=>btn('fin-up',title+' · '+cash(price(s,k)),'plus','',k);
- function view(){
+ function view(assetsOnly=false){
    if(Sim.team(s).national)return '';
    init(s);const b=s.finance,t=Sim.team(s),[goal,max]=limits(b);
+   const stadium=`<section class="panel pad"><div class="row between wrap"><h2>${esc(t.stadium)}</h2>${tag(num(b.seats)+' places')}</div>
+    <div class="cells">${cell('Affluence moyenne',b.homes?num(b.att/b.homes):'—')}${cell('Recettes',cash(b.gate))}${cell('Loges VIP',s.facility.vip+'/5')}${cell('Pelouse',s.facility.pitch+'/5')}</div>
+    <p>${b.last?'Face à '+esc(b.last.vs)+' · '+num(b.last.crowd)+' spectateurs et '+cash(b.last.income)+' de billetterie. ':''}Le tarif, les résultats et le prestige de l’adversaire influencent la fréquentation.</p>
+    <div class="row wrap">${field('Prix d’entrée',sel('fin-price',Object.fromEntries([...new Set([6,9,12,16,20,24,28,32,36,40,45,50,60,75,b.price])].sort((a,b)=>a-b).map(n=>[n,n+' €'])),b.price))}
+    ${upgrade('seats','Tribune +'+num(seatsGain(b)))}${b.built?'':upgrade('new','Nouveau stade +30 %')}</div></section>`;
+   const facilities=`<section class="panel pad"><h2>Infrastructures</h2><p>Les effets indiqués correspondent au niveau actuel. Chaque amélioration remplace le bonus précédent.</p>${Object.entries(fac).map(([k,[title]])=>`<div class="fn-row"><div><b>${title} · ${s.facility[k]}/5</b><small>${describe(s,k)}</small>${s.facility[k]<5?`<small class="positive">Après travaux · ${describe(s,k,s.facility[k]+1)}</small>`:''}</div>${s.facility[k]<5?upgrade(k,'Améliorer'):tag('Maximum','mint')}</div>`).join('')}</section>`;
+   if(assetsOnly)return `<div class="stack fn">${facilities}${stadium}</div>`;
    const entries=[{parts:b.now,week:s.week,year:s.year},...b.record].filter(v=>Object.keys(v.parts).length);
 
    return `<div class="stack fn">
@@ -252,14 +265,10 @@ const Finance=(()=>{
     ${french(t)?`<div class="cells">${cell('JIFF sur la feuille',count(s)+'/23')}${cell('Moyenne',b.games?(b.total/b.games).toFixed(2):'—')}${cell('Cible',goal)}${cell('Non-JIFF inscrits',b.registered.length+'/'+max)}</div>
      <p>Parcours de formation simulés. Une moyenne insuffisante coûte 6 à 12 points la saison suivante. Chaque inscription supplémentaire en simulation coûte 30 k€.</p>
      <details><summary>Liste des non-JIFF</summary>${Sim.squad(s).filter(p=>!jiff(p)).map(p=>`<button data-act="player" data-id="${p.id}" class="fn-player">${esc(p.name)} · ${b.registered.includes(p.id)?'inscrit':'non inscrit'}</button>`).join('')}</details>`:''}</section>
-    <section class="panel pad"><div class="row between wrap"><h2>${esc(t.stadium)}</h2>${tag(num(b.seats)+' places')}</div>
-    <div class="cells">${cell('Affluence moyenne',b.homes?num(b.att/b.homes):'—')}${cell('Recettes',cash(b.gate))}${cell('Loges VIP',s.facility.vip+'/5')}${cell('Pelouse',s.facility.pitch+'/5')}</div>
-    <p>${b.last?'Face à '+esc(b.last.vs)+' · '+num(b.last.crowd)+' spectateurs et '+cash(b.last.income)+' de billetterie. ':''}Le tarif, les résultats et le prestige de l’adversaire influencent la fréquentation.</p>
-    <div class="row wrap">${field('Prix d’entrée',sel('fin-price',Object.fromEntries([...new Set([6,9,12,16,20,24,28,32,36,40,45,50,60,75,b.price])].sort((a,b)=>a-b).map(n=>[n,n+' €'])),b.price))}
-    ${upgrade('seats','Tribune +'+num(seatsGain(b)))}${b.built?'':upgrade('new','Nouveau stade +30 %')}</div></section>
+    ${stadium}
     <section class="panel pad"><h2>Sponsor de la saison</h2><p>${b.sponsor<0?'Les partenaires locaux couvrent '+cash(base(s)*.78)+' par an en attendant votre signature.':'Contrat signé avec '+offers[b.sponsor][0]+' jusqu’en juin.'}</p>
     ${offers.map(([name,fix,win,title],i)=>b.sponsor>=0&&b.sponsor!==i?'':`<div class="fn-row"><div><b>${name}</b><small>${cash(fix*base(s)*b.bonus)}/an · ${cash(win*base(s)*b.bonus)}/victoire · ${cash(title*base(s)*b.bonus)}/titre</small></div>${b.sponsor<0?btn('fin-deal','Négocier','hand-coins','',i):tag('Actif','mint')}</div>`).join('')}</section>
-    <section class="panel pad"><h2>Infrastructures</h2><p>Les effets indiqués correspondent au niveau actuel. Chaque amélioration remplace le bonus précédent.</p>${Object.entries(fac).map(([k,[title]])=>`<div class="fn-row"><div><b>${title} · ${s.facility[k]}/5</b><small>${describe(s,k)}</small>${s.facility[k]<5?`<small class="positive">Après travaux · ${describe(s,k,s.facility[k]+1)}</small>`:''}</div>${s.facility[k]<5?upgrade(k,'Améliorer'):tag('Maximum','mint')}</div>`).join('')}</section>
+    ${facilities}
     <section class="panel pad"><h2>Comptes mensuels</h2><p>Douze périodes de quatre ou cinq semaines. Les transferts et travaux figurent dans les opérations ci-dessous.</p>${entries.map((v,i)=>`<details ${i?'':'open'}><summary>${when(v.week,'date',v.year)} · ${cash(Object.values(v.parts).reduce((a,c)=>a+c,0))}</summary>${Object.entries(v.parts).map(([k,n])=>`<div class="row between"><span>${esc(k)}</span><b class="${n>0?'positive':'negative'}">${cash(n)}</b></div>`).join('')}</details>`).join('')||empty('Premier bilan en semaine 4.')}</section></div>`;
  }
  function action(act,d){

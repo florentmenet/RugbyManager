@@ -125,9 +125,10 @@ const Match = (() => {
       let iOut=-1,iIn=-1,best=0;
       for(let j=15;j<t.lineup.length;j++){
         const on=t.lineup[j];
-        if(!playable(on))continue;
+        if(!playable(on)||t.strategy?.changes?.some(r=>!r.done&&r.sub===on.id))continue;
         for(let i=0;i<15;i++){
           const off=t.lineup[i];
+          if(t.strategy?.changes?.some(r=>!r.done&&r.out===off.id))continue;
           if(!playable(off)||off.minutes<40||positionCost(on,i)>5)continue;
           const weight=(on.energy-off.energy)*.48+(on.rating-off.rating)*.5+
             positionCost(off,i)-positionCost(on,i)-(off.id===t.kicker?9:0);
@@ -178,7 +179,9 @@ const Match = (() => {
       def+=v?.tackle!==undefined?.67*v.tackle+.18*v.vision+.15*v.power+diff:skill;
       discipline+=v?.discipline??skill;
     }
-    const bias=lead+speed.tempo-missing*.85;
+    const prepared=typeof Training!=='undefined'&&t.strategy?.prepared?Training.bonus(t,m):0;
+    const aura=typeof Generations!=='undefined'?Generations.influence(t):0;
+    const bias=lead+speed.tempo-missing*.85+prepared+aura;
     const jump=jumper(t),hook=t.lineup[1];
     const throwing=playable(hook)?(hook.skills?.jump??hook.rating)-.14*(100-hook.energy):26;
     const catchBall=jump?(jump.skills?.jump??jump.rating)-.14*(100-jump.energy):26;
@@ -424,6 +427,7 @@ const Match = (() => {
     }
   }
   function energy(m){
+    if(typeof Training!=='undefined')Training.minutes(m);
     for(let s=0;s<2;s++){
       const t=teamAt(m,s),cost=speeds[t.intensity].cost*plans[t.tactic].load;
       for(let i=0;i<15;i++){
@@ -462,6 +466,10 @@ const Match = (() => {
       if(!interactive)decide(m,m.decision.recommend);
       return m;
     }
+    if(typeof MatchPlan!=='undefined'){
+      MatchPlan.check(m,interactive);
+      if(m.suggestion)return m;
+    }
     if(typeof Rival!=='undefined')for(let side=0;side<2;side++){
       const message=Rival.adapt(m,side);
       if(message)note(m,m.minute,side,'tactic',null,message);
@@ -475,6 +483,7 @@ const Match = (() => {
     }
     m.minute+=5;
     if(!m.decision)finishPeriod(m);
+    if(typeof MatchPlan!=='undefined'&&interactive)MatchPlan.check(m,true);
     return m;
   }
   function finishPeriod(m){

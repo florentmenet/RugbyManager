@@ -1,14 +1,13 @@
-/* Feuille de match. Seules la sélection en cours et la vue du banc sont
-   temporaires. Le XV, les rôles et les consignes vivent dans la carrière. */
 const Lineup = (() => {
   'use strict';
-  let selected = '', tab = 'bench', game, week;
+  let selected='',query='',game,scope='',undo=[],duelIds=[],edit;
+  const front=p=>['PR','HK','LK','BR'].includes(p.pos);
   const spots = [
-    [26,13],[50,13],[74,13],
-    [38,27],[62,27],
-    [15,36],[85,36],[50,41],
-    [35,55],[65,55],
-    [14,65],[38,70],[62,70],[86,65],[50,85]
+    [26,10],[50,10],[74,10],
+    [38,26],[62,26],
+    [21,42],[79,42],[50,42],
+    [37,58],[63,58],
+    [14,74],[38,74],[62,74],[86,74],[50,90]
   ];
   const plans = {
     balanced:'Alternez le jeu au près et les passes au large.',
@@ -18,13 +17,6 @@ const Lineup = (() => {
     offload:'Libérez le ballon après contact. Plus de percées et de risques.',
     pick:'Avancez au ras des rucks et sécurisez les sorties grâce aux gratteurs.',
     maul:'Construisez vos attaques sur les touches et les ballons portés.'
-  };
-  const workloads = {
-    balanced:'Travail collectif et récupération équilibrés.',
-    physical:'Progression accélérée, récupération plus lente.',
-    skills:'Accent sur la progression technique de l’effectif.',
-    rest:'Les joueurs récupèrent plus vite et progressent moins.',
-    youth:'Progression accélérée jusqu’à 23 ans, ralentie ensuite.'
   };
   const short = {PR:'Pilier',HK:'Talonneur',LK:'2ᵉ ligne',BR:'3ᵉ ligne',SH:'Mêlée',FH:'Ouverture',CE:'Centre',WG:'Ailier',FB:'Arrière'};
   // Sur les étiquettes, écarter les prénoms intermédiaires les plus longs
@@ -94,7 +86,7 @@ const Lineup = (() => {
   }
   function token(p,i,team) {
     const [x,y]=spots[i], title=esc(label(p,i));
-    const fit=selected && selected!==p.id && s.players[selected].pos===KIT[i];
+    const fit=selected && selected!==p.id && !wrong(s.players[selected],i);
     return `<button type="button" class="lu-token ${fit?'lu-fit':''} ${wrong(p,i)?'lu-wrong':''}"
         data-act="lu-pick" data-id="${p.id}" style="left:${x}%;top:${y}%;--lu-energy:${energy(p)}"
         aria-label="${title}" title="${title}" aria-pressed="${selected===p.id}">
@@ -115,30 +107,6 @@ const Lineup = (() => {
     const p=s.players[selected];
     return `<span aria-live="polite">${icon('arrow-left-right',16)} <b>${esc(p.name)}</b> · ${short[p.pos]} · ${p.fitness} %</span>
       <span>${profile(p)}<button type="button" class="lu-profile" data-act="lu-clear" title="Annuler" aria-label="Annuler">${icon('x',16)}</button></span>`;
-  }
-  function row(p,i) {
-    const title=esc(label(p,i)), pick=s.players[selected];
-    const fit=pick && pick.id!==p.id && p.pos===(Sport.slots(s)[s.line.indexOf(selected)]||pick.pos) && !out(p);
-    return `<div class="lu-line">
-      <button type="button" data-act="lu-pick" data-id="${p.id}" class="lu-player ${fit?'lu-fit':''}" title="${title}" aria-label="${title}"
-         aria-pressed="${selected===p.id}" ${out(p)?'disabled':''}>
-        <b>${i===-1?'–':i+1}</b><span>${esc(p.name.slice(0,1)+'. '+surname(p))}</span>
-        <small>${short[p.pos]}</small><small style="color:${out(p)?'#ff8b87':energy(p)}">${out(p)?p.injury+' sem.':p.fitness+' %'}</small><strong>${p.rating}</strong>
-      </button>${profile(p)}
-    </div>`;
-  }
-  function reserves(squad) {
-    const bench=s.line.slice(15).map(id=>s.players[id]);
-    const rest=squad.filter(p=>!s.line.includes(p.id)).sort((a,b)=>a.injury-b.injury||b.rating-a.rating);
-    return `<section class="panel lu-bench">
-      <div class="lu-tabs">
-        ${[['bench','Banc',bench],['rest','Réserves',rest]].map(([key,title,list])=>`
-          <button type="button" aria-pressed="${tab===key}" data-act="lu-tab" data-tab="${key}">${title} <small>${list.length}</small></button>`).join('')}
-        <button type="button" data-act="lu-squad" title="Voir l’effectif" aria-label="Voir l’effectif">${icon('users',17)}</button>
-      </div>
-      <div class="lu-legend"><span>N°</span><span>Joueur</span><span>Poste</span><span>Cond.</span><span>Niv.</span></div>
-      <div class="lu-list">${(tab==='bench'?bench:rest).map((p,i)=>row(p,tab==='bench'?i+15:-1)).join('')||'<div class="lu-empty">Aucun joueur en réserve.</div>'}</div>
-    </section>`;
   }
   function control(label,key,options,tip='') {
     return `<label class="lu-control">${label}
@@ -169,9 +137,10 @@ const Lineup = (() => {
     </details>`;
   }
   let showExtra=false;
-  function tactics(xv) {
+  function tactics() {
+    const xv=s.line.slice(0,15).map(id=>s.players[id]);
     const names=Object.fromEntries(xv.map((p,i)=>[p.id,(i+1)+' · '+p.name.slice(0,1)+'. '+surname(p)]));
-    return `<section class="panel lu-plan">
+    return `<div class="lu-screen lu-direct"><section class="panel lu-plan">
       <div class="lu-plan-title">${icon('clipboard-list',18)} Plan de jeu</div>
       ${control('Tactique','tactic',PLANS,plans[s.tactic])}
       <div class="lu-tip">${plans[s.tactic]}</div>
@@ -179,54 +148,129 @@ const Lineup = (() => {
         <div class="lu-speeds">${Object.entries(INTENSITY).map(([key,text])=>
         `<button type="button" data-act="lu-intensity" data-value="${key}" aria-pressed="${s.intensity===key}" title="${({low:'Économisez vos forces et limitez les fautes.',normal:'Rythme et dépense physique standards.',high:'Plus de rythme, de fatigue et de fautes.'})[key]}">${text}</button>`).join('')}</div>
       </div>
-      ${control('Entraînement','training',TRAIN,workloads[s.training])}
+
       <div class="lu-roles">${control('Capitaine','captain',names)}${control('Buteur','kicker',names)}</div>
       ${strategyControls(xv)}
-    </section>`;
+      <div class="row wrap">${navBtn('lineup','Composition','shirt','primary')}${navBtn('tactics','Entraînement','dumbbell')}</div>
+    </section></div>`;
   }
-  function view() {
-    const squad=Sim.squad(s), team=Sim.team(s);
-    if(game!==s || week!==s.week){selected='';tab='bench';game=s;week=s.week;}
-    if(selected && !squad.some(p=>p.id===selected&&!out(p)))selected='';
+  function fits(p){
+    const who=s.players[selected];
+    if(!who||p.id===who.id||out(p))return false;
+    const i=s.line.indexOf(selected);
+    const role=i>=0&&i<15?KIT[i]:who.pos;
+    return p.pos===role||p.previousPos===role;
+  }
+  function row(p,i){
+    const title=esc(label(p,i));
+    return `<div class="lu-line">
+      <button type="button" class="lu-player ${fits(p)?'lu-fit':''}" data-act="lu-pick" data-id="${p.id}"
+        aria-label="${title}" title="${title}" aria-pressed="${selected===p.id}" ${out(p)?'disabled':''}>
+        <b>${selected===p.id?icon('check',16):i<0?icon('shirt',16):i+1}</b>
+        <span>${esc(p.name)}<small>${short[p.pos]} · <span style="color:${out(p)?'#ff9898':energy(p)}">${out(p)?'Blessé · '+p.injury+' sem.':p.fitness+' %'}</span></small></span>
+        <strong>${p.rating}</strong>
+      </button>${profile(p)}</div>`;
+  }
+  function reserveList(squad){
+    const q=norm(query.trim());
+    const list=squad.filter(p=>!s.line.includes(p.id)&&norm(p.name+' '+POS[p.pos]+' '+short[p.pos]).includes(q));
+    list.sort((a,b)=>Number(fits(b))-Number(fits(a))||a.injury-b.injury||b.rating-a.rating||a.name.localeCompare(b.name,'fr'));
+    return list.map(p=>row(p,-1)).join('')||'<div class="lu-empty">Aucun réserviste trouvé.</div>';
+  }
+  function benchButtons(n,compact=false){
+    return `<div class="lu-shapes">${(compact?[5,6]:[5,6,7]).map(k=>`<button type="button" data-act="lu-bench" data-n="${k}" aria-pressed="${k===n}" title="${k} avants et ${8-k} arrières">${k} + ${8-k}</button>`).join('')}</div>`;
+  }
+  function reserves(squad){
+    const bench=s.line.slice(15).map(id=>s.players[id]);
+    return `<section class="panel lu-bench" id="lu-bank">
+      <div class="lu-top"><h2>Remplaçants</h2>${benchButtons(bench.filter(front).length,true)}</div>
+      <div class="lu-list">${bench.map((p,i)=>row(p,i+15)).join('')}</div>
+     </section>
+     <section class="panel lu-bench" id="lu-reserve">
+      <div class="lu-top"><h2>Réservistes</h2>${tag(squad.length-s.line.length,'mint')}
+      <button class="lu-profile" data-act="lu-squad" aria-label="Tout l’effectif" title="Tout l’effectif">${icon('users',17)}</button></div>
+      <label class="lu-filter">${icon('search',16)}<input type="search" id="lu-query" placeholder="Nom ou poste" aria-label="Rechercher un réserviste par nom ou poste" value="${esc(query)}"></label>
+      <div class="lu-list">${reserveList(squad)}</div>
+     </section>`;
+  }
+  if(typeof document!=='undefined')document.addEventListener('input',e=>{
+    if(e.target.id!=='lu-query')return;
+    query=e.target.value;
+    const list=$('#lu-reserve .lu-list');
+    list.innerHTML=reserveList(Sim.squad(s));list.scrollTop=0;
+  });
+  function view(){
+    const squad=Sim.squad(s),team=Sim.team(s),stamp=s.id+'/'+s.year+'/'+s.week;
+    if(game!==s||stamp!==scope){
+      selected=query='';game=s;scope=stamp;undo=[];
+    }
+    if(selected&&!squad.some(p=>p.id===selected&&!out(p)))selected='';
     const xv=s.line.slice(0,15).map(id=>s.players[id]);
-    const avg=key=>Math.round(xv.reduce((sum,p)=>sum+p[key],0)/(xv.length||1));
+    const avg=key=>Math.round(xv.reduce((sum,p)=>sum+p[key],0)/xv.length);
     return `<div class="lu-screen">
+      <div class="lu-tools">
+        <div class="lu-hint">${hint(xv)}${!selected&&undo.length?btn('lu-undo','Annuler','rotate-ccw'):''}</div>
+        <div class="lu-actions">
+          ${btn('lu-cover','Couverture','shield-check')}
+          ${btn('lu-duel','Duel','users-round')}
+          ${btn('lu-planner','Rotations','calendar-days')}
+          ${btn('gameplan','Coaching','clipboard-pen')}
+        </div>
+        <div class="lu-jumps">${btn('lu-jump','XV','','','lu-start')}${btn('lu-jump','Banc','','','lu-bank')}${btn('lu-jump','Réservistes','','','lu-reserve')}</div>
+      </div>
       <div class="lu-layout">
-        <section class="panel lu-main">
+        <section class="panel lu-main" id="lu-start">
           <div class="lu-top">
-            <div class="lu-heading">XV de départ</div>
-            <div class="lu-averages"><span>Niveau <b>${avg('rating')}</b></span><span>Condition <b>${avg('fitness')} %</b></span></div>
+            <h2>XV de départ</h2>
+            <div class="lu-averages"><span>Niv. <b>${avg('rating')}</b></span><span>Forme <b>${avg('fitness')} %</b></span></div>
             <button type="button" class="btn primary lu-auto" data-act="lu-auto" title="Choisir les 23 joueurs, le capitaine et le buteur">${icon('wand-sparkles',16)} Optimiser</button>
           </div>
           <div class="lu-pitch">${pitch()}${xv.map((p,i)=>token(p,i,team)).join('')}</div>
-          <div class="lu-hint">${hint(xv)}</div>
-        </section>
-        ${tactics(xv)}${reserves(squad)}
+        </section>${reserves(squad)}
+      </div>
+      <div class="lu-foot">
+        <div class="row wrap">${more('strategie','Tactiques')}${tag(PLANS[s.tactic])}${tag(INTENSITY[s.intensity])}</div>
+        <div class="row wrap"><span>Capitaine · <b>${esc(surname(s.players[s.captain]))}</b></span>
+        <span>Buteur · <b>${esc(surname(s.players[s.kicker]))}</b></span>${more('tactics','Entraînement')}</div>
       </div>
     </div>`;
   }
-  function update(persist=false,resetScroll=false) {
-    showExtra=typeof document!=='undefined'&&document.querySelector('.lu-extra')?.open;
-    const list=typeof document!=='undefined' && document.querySelector('.lu-list');
-    const offset=list?.scrollTop||0;
-    const active=list && document.activeElement;
-    const controls=active?.id?.startsWith('lu-')?'#'+active.id:
-      active?.dataset?.act?.startsWith('lu-')?'[data-act="'+active.dataset.act+'"]':'';
-    const focus=controls?Array.from(document.querySelectorAll(controls)).indexOf(active):-1;
+  function update(persist=false,reset=false){
+    showExtra=$('.lu-extra')?.open;
+    const scroll=$('#lu-reserve .lu-list')?.scrollTop||0;
+    const active=document.activeElement,wasFocused=active?.matches(':focus-visible');
+    const id=active?.id,action=active?.dataset?.act,target=active?.dataset?.id;
     if(persist)save();
     render();
-    if(focus>=0)document.querySelectorAll(controls)[focus]?.focus({preventScroll:true});
-    if(list&&!resetScroll){
-      const next=document.querySelector('.lu-list');
-      if(next)next.scrollTop=offset;
+    if(wasFocused){
+      const el=id?document.getElementById(id):Array.from(document.querySelectorAll('.lu-screen [data-act]')).find(el=>el.dataset.act===action&&el.dataset.id===target);
+      el?.focus({preventScroll:true});
     }
+    const list=$('#lu-reserve .lu-list');
+    if(list&&!reset)list.scrollTop=scroll;
   }
-  function swap(id) {
+  function remember(){
+    undo.push({line:s.line.slice(),kicker:s.kicker,captain:s.captain,bench:Sport.strategy(s,s.id).bench});
+    if(undo.length>24)undo.shift();
+  }
+  function rollback(){
+    const old=undo.pop();
+    if(!old)return;
+    const valid=Rotations.repair(s,old.line);
+    if(!valid||valid.some((id,i)=>old.line[i]!==id)){
+      undo=[];update();toast('L’effectif a changé. Annulation impossible.');return;
+    }
+    s.line=old.line;s.captain=old.captain;s.kicker=old.kicker;
+    (s.strategy??={})[s.id]={...Sport.strategy(s,s.id),bench:old.bench};
+    selected=query='';update(true,true);toast('Composition restaurée.');
+  }
+  function swap(id){
     const active=Sim.squad(s).filter(p=>!out(p)).map(p=>p.id);
     if(!active.includes(id))return;
     if(!active.includes(selected)||selected===id){
       selected=selected===id?'':id;
-      update();return;
+      if(s.line.includes(id))query='';
+      update(false,s.line.includes(id));return;
     }
     const a=s.line.indexOf(selected), b=s.line.indexOf(id);
     if(a<0&&b<0){
@@ -234,31 +278,202 @@ const Lineup = (() => {
       update();toast('Choisissez maintenant un joueur du XV ou du banc.');return;
     }
     const outgoing=s.players[selected],incoming=s.players[id];
+    remember();
     if(a>=0)s.line[a]=id;
     if(b>=0)s.line[b]=selected;
-    selected='';
+    selected=query='';
     Sim.plan(s);
-    update(true);
+    update(true,true);
     const warning=wrong(incoming,a)?incoming:wrong(outgoing,b)?outgoing:null;
     toast(warning?warning.name+' joue hors de son poste.':surname(outgoing)+' ↔ '+surname(incoming));
   }
-  function action(action,d) {
-    switch(action){
-      case 'lu-squad': selected='';go('squad');break;
-      case 'lu-pick': swap(d.id);break;
-      case 'lu-clear': selected='';update();break;
-      case 'lu-bench': {
-        const n=+d.n;
+  function coverage(){
+    const {forwards,roles,opener,kicker,covered}=Rotations.coverage(s);
+    const ten=s.players[s.line[9]];
+    const count=pos=>pos==='PR'?2:1;
+    const safe=['PR','HK'].every(pos=>roles[pos].filter(p=>p.pos===pos).length>=count(pos));
+    const rows=Object.entries(roles).map(([role,players])=>`<div class="lu-cover-row"><b>${POS[role]}</b><span>${players.map(p=>esc(surname(p))).join(' · ')||'<span class="muted">Aucun spécialiste</span>'}</span></div>`).join('');
+    openModal('Couverture du banc',`<div class="lu-coverage">
+      <div class="row between wrap"><h2>${forwards} avants · ${8-forwards} arrières</h2>${benchButtons(forwards)}</div>
+      <p>Choisissez une répartition pour recomposer le banc sans toucher au XV de départ.</p>
+      <div class="lu-scenario">
+       <div class="row wrap between"><h2>15′ · Sortie du n° 10</h2>${tag(covered?'Poste couvert':'Hors poste',covered?'mint':'pink')}</div>
+       <p>Si ${esc(ten.name)} sort, l’adjoint propose ${esc(opener.name)} à l’ouverture. ${covered?'':'Un changement de poste sera nécessaire.'}</p>
+       <div class="row wrap">${icon('goal',17)} Buteur après le changement · <b>${esc(kicker.name)}</b></div>
+      </div>
+      <div class="row wrap">${tag(safe?'Première ligne couverte':'Vérifiez les deux piliers et le talonneur',safe?'mint':'pink')}</div>
+      ${rows}</div>`);
+  }
+  function duel(pick=selected,other=''){
+    const squad=Sim.squad(s).sort((a,b)=>b.rating-a.rating);
+    const p=squad.find(p=>p.id===pick)||s.players[s.line[9]];
+    const choices=squad.filter(q=>q.id!==p.id).sort((a,b)=>Number(b.pos===p.pos)-Number(a.pos===p.pos));
+    const q=choices.find(q=>q.id===other)||choices[0];
+    duelIds=[p.id,q.id];
+    const dropdown=(key,list,choice)=>sel('lu-duel-'+key,
+      Object.fromEntries(list.map(t=>[t.id,t.name+' · '+short[t.pos]])),choice.id,'Joueur '+key);
+    const heading=(t,key,list)=>{
+      const idx=s.line.indexOf(t.id);
+      return `<div>${dropdown(key,list,t)}
+        <div class="row wrap between">${tag(idx<0?'Réserviste':(idx<15?'Titulaire':'Banc')+' · '+(idx+1))}
+        ${rating(t.rating)}</div></div>`;
+    };
+    const a=Rotations.form(s,p.id),b=Rotations.form(s,q.id);
+    const line=(name,left,right,unit='')=>{
+      const val=(v,opp)=>`<b class="${v!=null&&opp!=null&&v>opp?'positive':''}">${v==null?'—':v.toLocaleString('fr-FR')+unit}</b>`;
+      return `<div class="lu-duel-row">${val(left,right)}<span>${name}</span>${val(right,left)}</div>`;
+    };
+    const rows=[['Matchs','games'],['Temps de jeu','minutes',' min'],['Essais','tries'],['Points','points'],['Forme moyenne','form',' / 10'],['Condition moyenne','fitness',' %'],['Progression¹','progress',' %']];
+    const playable=!out(p)&&!out(q)&&duelIds.some(id=>s.line.includes(id));
+    const summary=t=>!t.weeks?'Aucune semaine':t.weeks+' semaine'+(t.weeks>1?'s':'');
+    openModal('Duel pour le maillot',`<div class="lu-duel">
+      <div class="lu-pair">${heading(p,1,squad)}${heading(q,2,choices)}</div>
+      ${line('Condition actuelle',p.fitness,q.fitness,' %')}${line('Forme actuelle',p.form,q.form,' / 10')}
+      <h2>Quatre dernières semaines · club et sélection</h2>
+      <div class="lu-duel-row"><b>${summary(a)}</b><span>Observées</span><b>${summary(b)}</b></div>
+      ${a.weeks||b.weeks?rows.map(([name,key,unit])=>line(name,a.weeks?a[key]:null,b.weeks?b[key]:null,unit)).join(''):'<p>Les premières observations seront disponibles après la simulation d’une semaine.</p>'}
+      ${a.weeks||b.weeks?'<small>¹ Part d’un point de général acquise sur la période, entraînement et temps de jeu compris.</small>':''}
+      <div class="modalfoot">${playable?btn('lu-trade','Échanger les deux joueurs','arrow-left-right','primary'):'<small>Pour les échanger, choisissez deux joueurs disponibles dont au moins un dans les 23.</small>'}</div></div>`);
+  }
+  function planner(){
+    const fixtures=Rotations.upcoming(s);
+    if(!fixtures.length)return openModal('Rotations sur un mois',empty('Aucun match programmé pour le moment.'));
+    const lines=fixtures.map(f=>Rotations.repair(s,Rotations.proposed(s,f)||s.line)||s.line);
+    const tally=new Map();
+    for(const ids of lines)for(const id of ids.slice(0,15))tally.set(id,(tally.get(id)||0)+1);
+    const load=lines.length>=3?[...tally].filter(([,n])=>n===lines.length):[];
+    const cards=fixtures.map((f,i)=>{
+      const selected=Rotations.proposed(s,f),current=f.week===s.week;
+      const invalid=selected&&selected.some((id,j)=>id!==lines[i][j]);
+      const op=vs(f);
+      const players=lines[i].map((id,j)=>`<div class="${j===15?'lu-split':''} ${j<15&&load.some(([k])=>k===id)?'lu-consecutive':''}"><span>${j+1}</span>${esc(surname(s.players[id]))}</div>`).join('');
+      return `<section class="lu-fixture">
+        <small>${when(f.week)} · ${f.home===s.id?'Domicile':'Extérieur'}</small>
+        <div class="row">${badge(op,27)}<b>${esc(op.short)}</b></div>
+        ${tag(invalid?'À vérifier':selected?'Planifiée':current?'En cours':'XV actuel',invalid?'pink':selected?'mint':'')}
+        ${btn('lu-edit','Préparer','pen-line','',i)}
+        ${players}
+      </section>`;
+    }).join('');
+    openModal('Rotations sur un mois',`<div class="lu-planner">
+      <p>Les quatre prochains matchs du calendrier. Chaque feuille planifiée s’applique une fois au début de la semaine du match. Vous gardez la main sur les derniers changements.</p>
+      ${load.length?`<div class="lu-warning">${icon('activity',17)} ${load.length} joueur${load.length>1?'s':''} en orange dans le XV de départ sur les ${lines.length} rencontres.</div>`:''}
+      <div class="lu-compare" style="--lu-count:${lines.length}">${cards}</div>
+    </div>`,true);
+  }
+  function editSheet(index){
+    const fixture=Rotations.upcoming(s)[index];
+    if(!fixture)return;
+    const saved=Rotations.proposed(s,fixture);
+    const ids=Rotations.repair(s,saved||s.line);
+    if(!ids)return toast('Vous devez disposer de 23 joueurs en état de jouer.');
+    edit={index,fixture,ids};
+    drawEdit();
+  }
+  function drawEdit(){
+    const {fixture:f,ids,index}=edit;
+    const slots=Sport.slots(s),squad=Sim.squad(s).filter(p=>!out(p));
+    const rows=ids.map((id,i)=>{
+      const options=squad.slice().sort((a,b)=>Number(b.pos===slots[i])-Number(a.pos===slots[i])||b.rating-a.rating);
+      const cells=options.map(p=>{
+        const slot=ids.indexOf(p.id);
+        return `<option value="${p.id}" ${id===p.id?'selected':''}>${esc(p.name)} · ${short[p.pos]} · ${p.rating}${slot>=0&&slot!==i?' · n° '+(slot+1):''}</option>`;
+      }).join('');
+      const bad=wrong(s.players[id],i);
+      return `<label class="lu-slot ${bad?'lu-off':''}"><b>${i+1}</b><select data-lu-slot="${i}" aria-label="Maillot ${i+1}">${cells}</select></label>`;
+    });
+    const planned=Rotations.proposed(s,f);
+    const missing=planned?.some(id=>!squad.some(p=>p.id===id));
+    const xs=Rotations.upcoming(s).slice(0,index).map(m=>Rotations.proposed(s,m)||s.line);
+    const repeated=xs.length?ids.slice(0,15).filter(id=>xs.every(line=>line.slice(0,15).includes(id))).length:0;
+    openModal(when(f.week)+' · '+vs(f).short,`<div class="lu-edit">
+      <div class="row wrap">${btn('lu-planner','Retour','chevron-left')}${btn('lu-copy','Copier les 23 actuels','shirt')}${btn('lu-suggest','Faire tourner','wand-sparkles')}</div>
+      <p>Choisissez un joueur à chaque poste. Si son numéro apparaît, les deux joueurs échangent leur place. Les titulaires hors poste sont en orange.</p>
+      ${missing?'<p class="negative">Le staff a remplacé les joueurs indisponibles. Validez cette nouvelle feuille pour confirmer.</p>':''}
+      ${xs.length?`<small>${repeated} titulaires enchaînent ${index+1} rencontres.</small>`:''}
+      <div class="lu-sheets"><section><h2>XV de départ</h2>${rows.slice(0,15).join('')}</section>
+        <section><h2>Remplaçants</h2>${rows.slice(15).join('')}</section></div>
+      <div class="modalfoot row wrap">
+        ${planned?btn('lu-delete','Supprimer la rotation','x'):''}
+        ${btn('lu-confirm',f.week===s.week?'Appliquer aux 23':'Planifier les 23','check','primary')}
+      </div></div>`,true);
+  }
+  function change(target){
+    if(target.id==='lu-duel-1'||target.id==='lu-duel-2'){
+      const [a,b]=duelIds;
+      if(target.id==='lu-duel-1')duel(target.value,target.value===b?a:'');
+      else duel(a,target.value);
+      return true;
+    }
+    if(target.dataset.luSlot!==undefined&&edit){
+      const i=+target.dataset.luSlot,id=target.value,other=edit.ids.indexOf(id);
+      if(!Rotations.canUse(s,id)||!Number.isInteger(i)||i<0||i>22)return true;
+      if(other>=0)edit.ids[other]=edit.ids[i];
+      edit.ids[i]=id;
+      const scroll=$('.dialog').scrollTop;
+      drawEdit();
+      $('.dialog').scrollTop=scroll;
+      $('[data-lu-slot="'+i+'"]').focus({preventScroll:true});
+      return true;
+    }
+    const key=target.dataset?.lu,value=target.value;
+    if(!key)return false;
+    if(['defense','conquest','target'].includes(key)&&Object.hasOwn(Sport[key],value)){
+      (s.strategy??={})[s.id]={...Sport.strategy(s,s.id),[key]:value};
+      update(true);return true;
+    }
+    if(['captain','kicker'].includes(key)?s.line.slice(0,15).includes(value):key==='tactic'&&Object.hasOwn(PLANS,value)){
+      s[key]=value;
+      update(true);
+    }
+    return true;
+  }
+  function action(act,d){
+    switch(act){
+      case 'lu-squad':selected='';go('squad');break;
+      case 'lu-jump':document.getElementById(d.id)?.scrollIntoView({block:'start'});break;
+      case 'lu-pick':swap(d.id);break;
+      case 'lu-change':
+        go('lineup');selected='';query='';swap(d.id);break;
+      case 'lu-clear':selected='';update();break;
+      case 'lu-undo':rollback();break;
+      case 'lu-cover':coverage();break;
+      case 'lu-duel':duel();break;
+      case 'lu-trade':closeModal();selected=duelIds[0];swap(duelIds[1]);break;
+      case 'lu-planner':planner();break;
+      case 'lu-edit':editSheet(+d.id);break;
+      case 'lu-suggest':{
+        const prev=Rotations.upcoming(s).slice(0,edit.index).map(f=>Rotations.proposed(s,f)||s.line);
+        edit.ids=Rotations.suggestion(s,prev.length?prev:[s.line])||edit.ids;
+        drawEdit();break;
+      }
+      case 'lu-copy':edit.ids=s.line.slice();drawEdit();break;
+      case 'lu-delete':Rotations.store(s,edit.fixture,null);save();planner();break;
+      case 'lu-confirm':{
+        const now=edit.fixture.week===s.week;
+        if(now)remember();
+        if(!Rotations.store(s,edit.fixture,edit.ids)){
+          if(now)undo.pop();
+          toast('Cette composition n’est plus disponible.');break;
+        }
+        selected=query='';update(true,true);
+        if(now){closeModal();toast('Feuille de match mise à jour.')}
+        else{planner();toast('Rotation enregistrée pour le '+when(edit.fixture.week)+'.')}
+        break;
+      }
+      case 'lu-bench':{
+        const n=+d.n,opened=!!$('.lu-coverage');
         if(![5,6,7].includes(n))break;
+        if(page==='lineup')remember();else undo=[];
         (s.strategy??={})[s.id]={...Sport.strategy(s,s.id),bench:n};
-        const ok=Sport.arrange(s);selected='';tab='bench';update(true,true);
+        const ok=Sport.arrange(s);selected=query='';update(true,true);
+        if(opened)coverage();
         toast(ok?'Banc composé avec '+n+' avants et '+(8-n)+' arrière'+(n===7?'':'s')+'.':'Joueurs manquants. Vérifiez la couverture des postes du banc.');
         break;
       }
       case 'lu-auto':
-        Sim.plan(s,true);Sport.arrange(s);selected='';tab='bench';update(true,true);
+        remember();Sim.plan(s,true);Sport.arrange(s);selected=query='';update(true,true);
         toast('Composition optimisée selon les postes, la condition et la forme.');break;
-      case 'lu-tab': tab=d.tab==='rest'?'rest':'bench';update(false,true);break;
       case 'lu-intensity':
         if(Object.hasOwn(INTENSITY,d.value)){s.intensity=d.value;update(true);}
         break;
@@ -266,21 +481,5 @@ const Lineup = (() => {
     }
     return true;
   }
-  function change(target) {
-    const key=target.dataset?.lu, value=target.value;
-    if(!key)return false;
-    if(['defense','conquest','target'].includes(key)&&Object.hasOwn(Sport[key],value)){
-      (s.strategy??={})[s.id]={...Sport.strategy(s,s.id),[key]:value};
-      update(true);return true;
-    }
-    const valid=key==='captain'||key==='kicker'
-      ? s.line.slice(0,15).includes(value)
-      : key==='tactic' && Object.hasOwn(PLANS,value) || key==='training' && Object.hasOwn(TRAIN,value);
-    if(!valid)return false;
-    s[key]=value;
-    update(true);
-    if(key==='training')toast(workloads[value]);
-    return true;
-  }
-  return {view,action,change};
+  return {view,action,change,tactics};
 })();

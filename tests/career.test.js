@@ -160,6 +160,8 @@ function longCareer() {
       s.watch.push(retiring[0].id);
       s.reports[retiring[0].id]=100;
     }
+    const registry=s.generations;
+    const chosen=Object.fromEntries(Object.entries(registry).map(([k,v])=>[k,v.id]));
     assert.equal(Sim.newSeason(s),true);
     assert.equal(s.year,year+1);
     assert.equal(s.week,1);
@@ -197,16 +199,29 @@ function longCareer() {
       retirements.add(p.retire);
       departures.add(p.id);
     }
-    const names=new Set();
+    const names=new Set(),cohorts=new Map();
     for(const p of [...Sim.all(s),...s.academy]){
+      const key=s.year-p.age;
+      if(!cohorts.has(key))cohorts.set(key,[]);
+      cohorts.get(key).push(p);
       assert(!departures.has(p.id),'Réapparition d’un retraité');
       assert(p.age<p.retire && p.retire>=38 && p.retire<=42);
-      assert(p.rating<=p.pot && p.pot<=99,'Potentiel incohérent pour '+p.name);
+      assert(p.pot<=99 && p.rating<=Generations.ceiling(s,p),'Potentiel incohérent pour '+p.name);
+      if(p.rating===100)assert(p.pot===99&&Generations.chosen(s,p));
+      else assert(p.rating<=p.pot);
       assert.equal(p.season.minutes,0);
       if(p.generated){
         assert(!names.has(p.name),'Doublon de joueur généré : '+p.name);
         names.add(p.name);
       }
+    }
+    assert.equal(Object.keys(s.generations).length,cohorts.size);
+    for(const [key,players] of cohorts){
+      const record=s.generations[key];
+      assert.equal(players.filter(p=>Generations.chosen(s,p)).length,1);
+      if(players.some(p=>chosen[key]===p.id))assert.equal(record.id,chosen[key]);
+      assert.equal(players.filter(p=>Generations.signal(s,p)).length,Math.min(10,players.length));
+      assert.ok(record.watch.includes(record.id));
     }
     assert(!s.academy.some(p=>p.generated===s.year),'Une candidature a été acceptée sans accord');
     const intake=s.prospects.filter(q=>q.local&&q.p.generated===s.year).map(q=>q.p);

@@ -64,6 +64,7 @@ const Live = (() => {
     </section>`;
   }
   function controls(m){
+    if(m.suggestion)return MatchPlan.prompt(m);
     if(m.decision){
       const {distance,kicker,chances,recommend}=m.decision;
       const choices={posts:'Tenter les trois points',touch:'Chercher la touche',scrum:'Demander la mêlée',tap:'Jouer à la main'};
@@ -78,7 +79,7 @@ const Live = (() => {
       </section>`;
     }
     if(m.done)return `<div class="lv-controls"><strong>${icon('trophy',17)} Bilan de la rencontre</strong>
-      <button class="btn primary" data-act="live-exit">Retour au bureau ${icon('arrow-right',16)}</button></div>`;
+      <button class="btn primary" data-act="live-exit">Retour à l’accueil ${icon('arrow-right',16)}</button></div>`;
     const playing=timer!==null;
     const label=playing?'Pause':m.minute===0?'Coup d’envoi':m.minute===40?'Seconde période':m.minute===80?'Prolongation':'Reprendre';
     return `<div class="lv-controls">
@@ -276,6 +277,7 @@ const Live = (() => {
         <div class="lv-mini">Intensité</div>
         <div class="lv-intensity">${Object.entries(INTENSITY).map(([v,name])=>`<button class="lv-chip ${v===t.intensity?'lv-active':''}" data-act="live-intensity" data-v="${v}" aria-pressed="${v===t.intensity}">${name}</button>`).join('')}</div>
         <p>${advice}</p>
+        ${Generations.influence(t)?'<div class="lv-note"><b>Bonus collectif actif</b><span>Un joueur à 100 renforce votre XV tant qu’il est sur le terrain.</span></div>':''}
         <div class="lv-note"><b>Plan adverse · ${PLANS[other.tactic]}</b>
           <span>Défense · ${Sport.defense[other.strategy?.defense||'slide']}</span>
           <span>${weather[m.weather]||'Conditions favorables au jeu à la main.'}</span>
@@ -305,9 +307,9 @@ const Live = (() => {
   }
   function step(m){
     Match.step(m,true);
-    if(m.done||m.decision||[40,80,90].includes(m.minute))stop();
+    if(m.done||m.decision||m.suggestion||[40,80,90].includes(m.minute))stop();
     save();draw();
-    if(m.decision)document.querySelector('.lv-decision')?.scrollIntoView({block:'nearest'});
+    if(m.decision||m.suggestion)document.querySelector('.lv-decision')?.scrollIntoView({block:'nearest'});
   }
   function play(m){
     stop();
@@ -326,8 +328,15 @@ const Live = (() => {
     if(act==='live-filter'){highlights=!highlights;draw();return true;}
     if(m.done)return true;
     const t=own(m), i=Number(d.i);
+    if(m.suggestion&&act!=='live-finish'){
+      if(['live-accept','live-refuse'].includes(act)){
+        MatchPlan.respond(m,act==='live-accept');
+        MatchPlan.check(m,true);selected=-1;save();draw();
+      }else toast('Validez ou refusez le changement proposé.');
+      return true;
+    }
     if(m.decision&&act==='live-decide'){
-      if(Match.decide(m,d.v)){save();draw()}
+      if(Match.decide(m,d.v)){MatchPlan.check(m,true);save();draw()}
       return true;
     }
     if(m.decision&&!['live-finish','live-pitch','live-stats'].includes(act)){

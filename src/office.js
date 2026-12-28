@@ -24,7 +24,7 @@ const Office=(()=>{
  const derby=(s,f)=>rival.some(pair=>pair===f.home+' '+f.away||pair===f.away+' '+f.home);
  function book(s,id){return s.museum[id]??={records:{},titles:[],legends:[],honors:[],graduates:[]}}
  function transfer(s,p,from,to,amount){
-   Economy.move(s,p,from,to,amount);
+   Economy.move(s,p,from,to,amount);Pricing.move(s,from,to,amount);
    s.moves.unshift({id:p.id,name:p.name,from,to,amount,year:s.year});
    for(const id of [from,to]){
      if(!id||amount<=0)continue;

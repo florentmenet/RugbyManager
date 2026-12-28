@@ -1,0 +1,80 @@
+'use strict';
+const assert=require('node:assert/strict');
+require('./setup');
+const clone=s=>Sim.rebuild(JSON.parse(JSON.stringify(s)));
+const club=Sim.create();
+const next=Rotations.upcoming(club);
+assert.equal(next.length,4);
+for(const n of [5,6]){
+  const game=clone(club);
+  game.strategy={[game.id]:{bench:n}};
+  assert(Sport.arrange(game));
+  const result=Rotations.coverage(game);
+  assert.equal(result.forwards,n);
+  assert.equal(result.roles.PR.length,2);
+  assert.equal(result.roles.HK.length,1);
+  assert(result.covered);
+  assert.equal(result.opener.pos,'FH');
+  assert.equal(result.kicker.id,result.opener.id);
+  game.kicker=game.line[14];
+  assert.equal(Rotations.coverage(game).kicker.id,game.line[14]);
+}
+// Une feuille préparée est persistante, puis appliquée une seule fois.
+const first=next[0],base=club.line.slice(),suggestion=Rotations.suggestion(club,[base]);
+assert.equal(new Set(suggestion).size,23);
+assert.notDeepEqual(suggestion.slice(0,15),base.slice(0,15));
+assert.equal(Rotations.store(club,first,[...suggestion.slice(0,22),suggestion[0]]),false);
+assert(Rotations.store(club,first,suggestion));
+assert.deepEqual(club.line,base);
+assert(Rotations.store(club,next[1],base));
+assert(Rotations.store(club,next[1],null));
+const saved=clone(club);
+assert.deepEqual(Rotations.proposed(saved,first),suggestion);
+assert.equal(Rotations.proposed(saved,next[1]),undefined);
+while(saved.week<first.week-1)assert(Sim.tick(saved));
+saved.players[suggestion[3]].injury=4;
+assert(Sim.tick(saved));
+assert.equal(saved.week,first.week);
+assert.equal(new Set(saved.line).size,23);
+assert(!saved.line.includes(suggestion[3]));
+assert(!Rotations.proposed(saved,first));
+assert(saved.news.some(m=>m.title.includes('Rotation à vérifier')));
+assert(saved.line.every(id=>!saved.players[id].injury));
+const manual=Rotations.suggestion(saved,[saved.line]);
+assert(Rotations.store(saved,first,manual));
+assert.deepEqual(saved.line,manual);
+assert(Sim.start(saved));
+const side=saved.live.home.id===saved.id?saved.live.home:saved.live.away;
+assert.deepEqual(side.lineup.map(p=>p.id),manual);
+// La comparaison n'invente aucune semaine manquante sur les anciennes parties.
+const old=clone(club);
+delete old.rotations;
+const id=old.line[0];
+assert.equal(Rotations.form(old,id).weeks,0);
+for(let i=1;i<=5;i++){
+  Rotations.begin(old);
+  const p=old.players[id];
+  p.season.minutes+=10*i;p.season.games++;p.growth+=.01;
+  Rotations.week(old);old.week++;
+}
+const recent=Rotations.form(clone(old),id);
+assert.equal(recent.weeks,4);
+assert.equal(recent.minutes,140);
+assert.equal(recent.games,4);
+assert.equal(recent.progress,4);
+// Le mandat actif ne doit jamais écraser la composition de l'autre équipe.
+const dual=Sim.create('oyonnax');
+dual.coach.offers.push({id:'select-FRA',budget:1300});
+Office.take(dual,'select-FRA');
+const fixture=Sim.next(dual),line=Rotations.suggestion(dual,[dual.line]);
+assert(Rotations.store(dual,fixture,line));
+Office.swap(dual);
+assert.equal(dual.id,'select-FRA');
+assert(!Rotations.proposed(dual,fixture));
+const selected=dual.line.slice();
+dual.week=fixture.week-1;
+Rotations.begin(dual);
+Rotations.week(dual);
+assert.deepEqual(dual.line,selected);
+assert.deepEqual(dual.alt.line,line);
+console.log('Couverture, duel, feuilles glissantes, blessure et double mandat vérifiés.');

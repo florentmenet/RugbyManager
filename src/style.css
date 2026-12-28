@@ -28,3 +28,6 @@ input,select{background:#131322;border-radius:7px;min-height:36px;border:1px sol
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 .record summary{font-weight:600;color:#c7b5ff}.record .scroll{margin-top:12px}.record th,.record td{padding:9px;font-size:12px}.potentialtrack{height:8px;position:relative;margin:12px 0 5px;border-radius:6px;overflow:hidden;background:#393853}.potentialtrack i{display:block;position:absolute;inset:0 auto 0 0;background:repeating-linear-gradient(45deg,#7a56ca 0px,#7a56ca 3px,#594385 3px,#594385 6px)}.potentialtrack i:nth-child(2){background:#9266ff}.potentialtrack i:last-child{background:var(--mint)}.scorer{width:100%;padding:11px 18px;font-size:13px}.scorer b{color:var(--mint)}.scorer:hover{background:#ffffff08}
 input.renew{min-height:18px;width:17px;accent-color:var(--purple)}
+
+.rating.apex{background:linear-gradient(115deg,#ffd889,#fff0ac);font-weight:800;color:#462806;box-shadow:0 0 0 1px #ffca76aa,0 0 14px #f4cb692b}
+.staff-signal{display:inline-flex;color:var(--mint);vertical-align:middle;margin-left:3px}

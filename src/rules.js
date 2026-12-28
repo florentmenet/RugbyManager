@@ -102,6 +102,7 @@ const Rules=(()=>{
  }
  function migrate(s){
    if(s.version===2){
+    Pricing.migrate(s);Generations.annual(s);
     if(s.finance&&s.finance.caps?.year!==s.year)Finance.adjust(s,true);
     if(s.teams&&Object.values(s.teams).some(t=>t.league==='NAT2C'))Object.assign(LEAGUES,{NAT2C:'Nationale 2 · C',NAT2D:'Nationale 2 · D'});
     return s;
@@ -109,7 +110,7 @@ const Rules=(()=>{
    s.version=2;s.legacy=true;s.cal.cross=[];s.cal.cups=[];
    for(const p of [...Sim.all(s),...s.academy])Sport.init(s,p);
    s.news=s.news.filter(n=>n.section!=='Match');
-   Office.init(s);update(s);
+   Office.init(s);update(s);Pricing.migrate(s);Generations.annual(s);
    if(s.week===53&&s.cal.cross.some(f=>!f.score))s.week=52;
    return s;
  }
