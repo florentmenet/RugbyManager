@@ -11,6 +11,7 @@ const Live = (() => {
   const score = pair => pair.join(' – ');
   const number = n => String(n).padStart(2, '0');
   const shortName = p => p.name.trim().replace(/^\S+\s+/, '');
+  const matchRoles = p => Positions.label({...p,secondary:p.secondary||[]});
   const shirt = (c, fallback) => /^#[0-9a-f]{6}$/i.test(c) ? c : fallback;
   const eventLabels = {speech:'Causerie',tactic:'Consignes adverses',
     try:'Essai', conversion:'Transformation', drop:'Drop', penalty:'Pénalité', miss:'Échec au pied',
@@ -206,7 +207,7 @@ const Live = (() => {
       const card=p.red?'Exclu':p.yellowUntil?'Retour '+p.yellowUntil+'′':'';
       const energy=Math.round(p.energy);
       return `<button class="lv-man ${i===selected?'lv-picked':''}" data-act="live-select" data-i="${i}" style="left:${spots[i][0]}%;top:${spots[i][1]}%"
-        title="${esc(p.name)} · ${esc(POS[p.pos])} · ${card||energy+' % d’énergie'}" ${usable(p)&&t.subs<8?'':'disabled'}>
+        title="${esc(p.name)} · ${esc(matchRoles(p))} · ${card||energy+' % d’énergie'}" ${usable(p)&&t.subs<8?'':'disabled'}>
         <span class="lv-shirt">${i+1}${p.red||p.yellowUntil?`<i class="${p.red?'lv-red-card':'lv-yellow-card'}"></i>`:p.id===t.captain?'<i>C</i>':p.id===t.kicker?'<i>B</i>':''}</span>
         <span class="lv-surname">${esc(shortName(p))}</span>
         ${card?`<small>${card}</small>`:`<span class="lv-energy"><i style="width:${energy}%;background:${energy<58?'#ff8b79':energy<76?'#ffcb71':'var(--mint)'}"></i></span>`}
@@ -230,7 +231,8 @@ const Live = (() => {
   function bench(m){
     const t=own(m), off=t.lineup[selected], pos=KIT[selected];
     const reserves=t.lineup.slice(15).map((p,k)=>({p,i:k+15})).filter(({p})=>usable(p))
-      .sort((a,b)=>Number(b.p.pos===pos)-Number(a.p.pos===pos)||b.p.rating-a.p.rating);
+      .map(row=>({...row,cost:Match.positionCost(row.p,selected)}))
+      .sort((a,b)=>a.cost-b.cost||b.p.rating-a.p.rating);
     return `<section class="panel lv-right">
       <div class="lv-heading">${icon('arrow-left-right')} Remplacement <button class="lv-chip" data-act="live-cancel" aria-label="Annuler">${icon('x',15)}</button></div>
       <div class="lv-options">
@@ -239,10 +241,11 @@ const Live = (() => {
           <span>Niv. ${off.rating} · Énergie ${Math.round(off.energy)} %</span>
         </div>
         <div class="lv-mini">Choisir le remplaçant</div>
-        ${reserves.map(({p,i})=>`<button class="lv-reserve" data-act="live-sub" data-i="${i}">
-          <b>${i+1}</b><span>${esc(p.name)}<small class="${pos===p.pos?'lv-good':''}">${esc(POS[p.pos])} · Énergie ${Math.round(p.energy)} %</small></span><b>${p.rating}</b>
+        ${reserves.map(({p,i,cost})=>`<button class="lv-reserve" data-act="live-sub" data-i="${i}" title="${esc(matchRoles(p))}">
+          <b>${i+1}</b><span>${esc(p.name)}<small class="${cost?'':'lv-good'}">${esc(POS[p.pos])} · ${Math.round(p.energy)} %</small>
+          <small class="${cost?'negative':'lv-good'}">${cost?'Hors poste (−'+cost+')':pos===p.pos?'Poste principal':'Poste secondaire maîtrisé'}</small></span><b>${p.rating}</b>
         </button>`).join('')}
-        <p>En vert, les spécialistes du poste. Un changement est définitif.</p>
+        <p>Les joueurs en vert occupent le poste sans pénalité. Un changement est définitif.</p>
         <button class="btn" data-act="live-cancel">Annuler</button>
       </div>
     </section>`;

@@ -102,7 +102,7 @@ const Sport=(()=>{
   const cache=new WeakMap();
   function skills(p){
     const old=cache.get(p),tag=[p.rating,p.age,p.pos,p.profil,p.gym?.type,p.gym?.n].join('/');
-    if(old?.tag===tag)return old.v;
+    if(old?.tag===tag&&old.bonus===p.tech?.bonus)return old.v;
     const v={},base=profileByRole[origins(p)],mod=features[feature(p)][2],b=body(p);
     for(let i=0;i<keys.length;i++){
       const k=keys[i];
@@ -117,8 +117,8 @@ const Sport=(()=>{
     if(p.gym?.type==='mass'){v.power+=4*pct;v.scrum+=2*pct;v.pace-=2*pct}
     if(p.gym?.type==='speed'){v.burst+=5*pct;v.agility+=4*pct;v.power-=2*pct}
     if(p.gym?.type==='cardio'){v.stamina+=7*pct;v.pace+=2*pct}
-    for(const k of keys)v[k]=bound(Math.round(v[k]),10,99);
-    cache.set(p,{v,tag});return v;
+    for(const k of keys)v[k]=bound(Math.round(v[k])+(p.tech?.bonus?.[k]||0),10,99);
+    cache.set(p,{v,tag,bonus:p.tech?.bonus});return v;
   }
   function init(world,p){
     if(p.gym&&!Object.hasOwn(gyms,p.gym.type))delete p.gym;
@@ -132,6 +132,7 @@ const Sport=(()=>{
     }
     if(!p.switchRole||--p.switchRole.left>0)return;
     p.originPos??=p.pos;p.previousPos=p.pos;p.pos=p.switchRole.to;delete p.switchRole;
+    if(p.tech?.focus&&!Development.active(p))Development.choose(p,'');
     if(p.club===world.id||world.academy.includes(p)||world.callups.includes(p.id)){
       Sim.notify(world,'Formation',p.name+' change de poste','Son nouveau poste est '+POS[p.pos].toLowerCase()+'. Son ancien poste reste maîtrisé.',world.academy.includes(p)?'academy':'lineup');
     }
@@ -153,15 +154,18 @@ const Sport=(()=>{
       a.skills=skills(p);a.feature=feature(p);
       if(p.profil)a.profil=p.profil;
       if(p.previousPos)a.previousPos=p.previousPos;
+      const secondary=Positions.secondary(p);
+      if(secondary.length)a.secondary=secondary;
     }
     return t;
   }
   function duration(p,to){
-    if(to===p.previousPos)return 3;
+    if(Positions.canPlay(p,to))return 3;
     const b=body(p),[cm,kg]=sizes[to],a=skills(p);
     const wanted=keys.filter((k,i)=>profileByRole[to][i]>=2);
     const lack=wanted.reduce((sum,k)=>sum+Math.max(0,p.rating-a[k]),0)/Math.max(1,wanted.length);
-    return bound(Math.round(5+Math.abs(b.weight-kg)*.48+Math.abs(b.height-cm)*.3+1.35*lack),6,45);
+    const minimum=['PR','HK'].includes(to)?18:6;
+    return bound(Math.round(5+Math.abs(b.weight-kg)*.48+Math.abs(b.height-cm)*.3+1.35*lack),minimum,45);
   }
   function slots(world){
     const count=Number(strategy(world,world.id).bench);
@@ -175,15 +179,13 @@ const Sport=(()=>{
     const front=k=>['PR','HK','LK','BR'].includes(k);
     const score=p=>p.rating+.2*p.fitness+p.form+(feature(p)==='sub'?3:0);
     a.sort((p,q)=>score(q)-score(p));
-    const list=bench.map(k=>{
-      const i=a.findIndex(p=>p.pos===k);
-      return i<0?null:a.splice(i,1)[0].id;
-    });
+    const list=Positions.assign(a,bench).map(p=>p?.id);
+    const used=new Set(list),spares=a.filter(p=>!used.has(p.id));
     let missing=0;
     for(let i=0;i<8;i++)if(!list[i]){
-      const j=a.findIndex(p=>front(p.pos)===front(bench[i]));
+      const j=spares.findIndex(p=>front(p.pos)===front(bench[i]));
       if(j<0||i<3)missing++;
-      list[i]=a.splice(Math.max(0,j),1)[0].id;
+      list[i]=spares.splice(Math.max(0,j),1)[0].id;
     }
     world.line=xv.concat(list);
     return missing===0;
@@ -192,20 +194,20 @@ const Sport=(()=>{
   function profile(p){
     const {height,weight}=body(p),skillsNow=skills(p),f=features[feature(p)];
     const course=p.switchRole;
-    const targets=Object.keys(sizes).filter(k=>k!==p.pos).map(k=>[k,duration(p,k)]).sort((a,b)=>a[1]-b[1]);
+    const targets=Positions.targets(p).map(k=>[k,duration(p,k)]).sort((a,b)=>a[1]-b[1]);
     return `<details class="block sp-profile"><summary><span>Profil technique</span><span>${height} cm · ${weight} kg</span></summary>
       <p class="sp-special">${tag(f[0],'mint')} ${f[1]}</p>
       <div class="sp-grid">${keys.map(k=>`<div><span>${labels[k]}</span><b>${skillsNow[k]}</b>${bar(skillsNow[k],skillsNow[k]>=80?'var(--mint)':'#9774ff')}</div>`).join('')}</div>
-      <p class="muted">Aptitudes simulées. ${measured(p)?.every(Boolean)?'Gabarit initial documenté':'Gabarit initial estimé en partie ou en totalité'}. Croissance possible jusqu’à 22 ans.${p.previousPos?' Autre poste maîtrisé · '+POS[p.previousPos]+'.':''}</p>
+      <p class="muted">Aptitudes simulées. ${measured(p)?.every(Boolean)?'Gabarit initial documenté':'Gabarit initial estimé en partie ou en totalité'}. Croissance possible jusqu’à 22 ans.${Positions.secondary(p).length?' Autres postes maîtrisés · '+Positions.secondary(p).map(k=>POS[k]).join(' · ')+'.':''}</p>
       ${btn('sp-compare','Comparer avec un joueur','chart-no-axes-column','',p.id)}
     </details>
     ${coachable(p)?`<details class="block sp-train"><summary>Préparation physique et reconversion</summary>
       <p>Un programme dure douze semaines avec un coût de 2 points de condition par semaine de travail. Changer de programme annule le bonus en cours.</p>
-      <label class="field">Programme individuel<select data-sp="gym" data-id="${p.id}">${opt(Object.fromEntries(Object.entries(gyms).map(([v,a])=>[v,a[0]])),p.gym?.type||'none')}</select></label>
+      <label class="field">Préparation physique<select data-sp="gym" data-id="${p.id}">${opt(Object.fromEntries(Object.entries(gyms).map(([v,a])=>[v,a[0]])),p.gym?.type||'none')}</select></label>
       <p>${gyms[p.gym?.type||'none'][1]} ${p.gym?`<b>${p.gym.n}/12 sem.</b>`:''}</p>
       <div class="block">${course?`<p>${POS[p.pos]} → ${POS[course.to]} · ${course.left} sem. restantes</p>${bar((1-course.left/course.total)*100)}<br>${btn('sp-stop','Annuler la reconversion','x','',p.id)}`:
-       `<label class="field">Nouveau poste<select id="sp-position">${opt(Object.fromEntries(targets.map(([k,n])=>[k,POS[k]+' · '+n+' sem.'])),targets[0][0])}</select></label>
-       <p>La progression ralentit de 13 % pendant la reconversion. La durée dépend du gabarit et des aptitudes. Le joueur conserve son poste actuel comme poste secondaire.</p>
+       `<label class="field">Nouveau poste principal<select id="sp-position">${opt(Object.fromEntries(targets.map(([k,n])=>[k,POS[k]+' · '+n+' sem.'])),targets[0][0])}</select></label>
+       <p>La progression ralentit de 13 % pendant la reconversion. Seuls les postes proches sont proposés. Un poste déjà maîtrisé demande trois semaines. Le joueur conserve son poste actuel comme poste secondaire.</p>
        ${btn('sp-switch','Commencer la reconversion','arrow-left-right','',p.id)}`}</div>
     </details>`:''}`;
   }
@@ -222,7 +224,7 @@ const Sport=(()=>{
     </svg>`;
   }
   function compareContent(p,q){
-    const label=a=>`<button data-act="player" data-id="${a.id}">${esc(a.name)}<small>${POS[a.pos]} · ${a.age} ans · ${esc(s.teams[a.club]?.short||'Sans club')}</small></button>`;
+    const label=a=>`<button data-act="player" data-id="${a.id}">${esc(a.name)}<small>${Positions.label(a)} · ${a.age} ans · ${esc(s.teams[a.club]?.short||'Sans club')}</small></button>`;
     const row=(key,a,b,compare=true)=>`<div class="sp-row"><b class="${compare&&+a>+b?'positive':''}">${a}</b><span>${key}</span><b class="${compare&&+b>+a?'pot':''}">${b}</b></div>`;
     const actual=a=>Sim.range(s,a).filter((v,i,arr)=>!i||v!==arr[0]).join('–');
     return `<div class="sp-pair"><div>${label(p)}</div><div>${label(q)}</div></div>
@@ -237,13 +239,13 @@ const Sport=(()=>{
   }
   function compare(p){
     const list=Sim.all(s).concat(s.academy).filter(q=>q.id!==p.id);
-    const score=q=>q.rating+100*(q.pos===p.pos)+10*(q.club===s.id);
+    const score=q=>q.rating+100*Number(Positions.canPlay(q,p.pos))+10*(q.club===s.id);
     list.sort((a,b)=>score(b)-score(a));
     openModal('Comparer les joueurs',`<div class="sp-search"><input type="search" aria-label="Rechercher un autre joueur" placeholder="Nom, poste ou club" id="sp-find"><select aria-label="Deuxième joueur" id="sp-other" data-sp="other" data-id="${p.id}"></select></div><div id="sp-content"></div>`,true);
     const input=$('#sp-find'),options=$('#sp-other'),content=$('#sp-content');
     function matches(){
-      const value=norm(input.value),results=list.filter(q=>!value||norm(q.name+' '+POS[q.pos]+' '+(s.teams[q.club]?.name||'')).includes(value)).slice(0,60);
-      options.innerHTML=opt(Object.fromEntries(results.map(q=>[q.id,q.name+' · '+POS[q.pos]+' · '+q.rating])),results[0]?.id);
+      const value=norm(input.value),results=list.filter(q=>!value||norm(q.name+' '+Positions.label(q)+' '+(s.teams[q.club]?.name||'')).includes(value)).slice(0,60);
+      options.innerHTML=opt(Object.fromEntries(results.map(q=>[q.id,q.name+' · '+Positions.label(q)+' · '+q.rating])),results[0]?.id);
       content.innerHTML=results.length?compareContent(p,results[0]):empty('Aucun joueur trouvé.');
     }
     input.addEventListener('input',matches);matches();input.focus();
@@ -262,7 +264,7 @@ const Sport=(()=>{
     if(!coachable(p))return true;
     if(act==='sp-switch'){
       const to=$('#sp-position')?.value;
-      if(!Object.hasOwn(sizes,to)||to===p.pos)return true;
+      if(!Positions.targets(p).includes(to)||p.switchRole)return true;
       const total=duration(p,to);
       p.switchRole={to,total,left:total};refresh(p);
     }
@@ -281,5 +283,5 @@ const Sport=(()=>{
     }
     return true;
   }
-  return {init,year,week,trait,body,skills,growth,injury,side,profile,action,change,arrange,slots,strategy,defense,conquest,target};
+  return {labels,init,year,week,trait,body,skills,growth,injury,side,profile,action,change,arrange,slots,strategy,defense,conquest,target};
 })();

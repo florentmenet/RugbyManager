@@ -147,6 +147,9 @@
 .lu-tools { justify-content:space-between; margin-bottom:13px; padding:5px 7px; border:1px solid var(--line); border-radius:13px; background:linear-gradient(112deg,#282449,#382762); }
 .lu-hint { padding:3px 8px; gap:12px; min-height:34px; color:var(--text); }
 .lu-hint span:first-child>svg { color:var(--mint); }
+.lu-hint .lu-selection { display:block; line-height:1.3; }
+.lu-hint .lu-selection small { line-height:1.3; }
+.lu-hint [aria-live] + span { flex-shrink:0; }
 .lu-hint .btn,.lu-actions .btn { padding:6px 11px; min-height:34px; font-size:12px; font-weight:580; background:#ffffff0b; border-color:#ffffff21; }
 .lu-hint .btn:hover,.lu-actions .btn:hover { background:#ffffff1a; }
 .lu-jumps { display:none; }
@@ -176,7 +179,10 @@
 .lu-screen .lu-profile { color:var(--muted); flex:none; }
 .lu-screen .lu-profile:hover { color:white; background:#ffffff11; }
 .lu-player>span { font-weight:600; overflow:hidden; text-overflow:ellipsis; font-size:clamp(12px,1.08cqw,16px); }
-.lu-player small { font-size:clamp(11px,.94cqw,14px); margin-top:1px; }
+.lu-player small { display:flex; align-items:center; font-size:clamp(11px,.94cqw,14px); margin-top:1px; }
+.lu-positions { white-space:normal; line-height:1.15; }
+.lu-positions + span { flex-shrink:0; }
+.lu-positions + span::before { content:'·'; margin:0 4px; color:var(--muted); }
 .lu-player strong { background:#95ffe714; color:var(--mint); font-weight:690; }
 .lu-filter { margin:0 12px 10px; padding:0 11px; border:1px solid var(--line); border-radius:9px; background:#100d274d; color:var(--muted); }
 .lu-filter input { color:white; padding:7px 0; width:100%; min-height:34px; border:none; background:none; outline:none; }
@@ -195,7 +201,8 @@
 .lu-duel h2 { margin:18px 0 10px; }
 .lu-pair,.lu-sheets { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
 .lu-pair .row { margin:8px 0 16px; gap:4px; }
-.lu-pair select { width:100%; }
+.lu-pair select { width:100%; min-width:0; text-overflow:ellipsis; }
+.lu-duel-positions { margin-top:5px; color:var(--mint); }
 .lu-warning { padding:10px 12px;background:#ffc07613;border-radius:8px;color:#ffca78;font-size:12px; }
 .lu-compare { display:grid; grid-template-columns:repeat(var(--lu-count),minmax(174px,1fr)); gap:9px; margin-top:14px; overflow-x:auto; }
 .lu-fixture { display:flex; flex-direction:column; gap:4px; padding:10px 12px; border-radius:10px; border:1px solid var(--line); background:#08031e33; }
@@ -254,7 +261,7 @@
   .lu-tools {padding:5px;gap:0;}
   .lu-actions {gap:4px;}
   .lu-actions .btn {font-size:11px;padding:5px 3px;}
-  .lu-hint {gap:4px;flex-wrap:wrap;}
+  .lu-hint {gap:4px;}
   .lu-hint span {gap:4px;}
   .lu-pitch {margin:0 6px 7px;}
   .lu-screen .lu-plan {padding:13px;gap:12px;}

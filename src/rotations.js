@@ -2,7 +2,6 @@
 const Rotations=(()=>{
   'use strict';
   const fronts=['PR','HK','LK','BR'];
-  const canPlay=(p,pos)=>p.pos===pos||p.previousPos===pos;
   const snapshot=new WeakMap();
   const day=s=>s.year*52+s.week;
   const key=(s,f)=>[s.year,f.week,f.home,f.away].join('/');
@@ -71,19 +70,28 @@ const Rotations=(()=>{
     const avg=n=>rows.length?Math.round(sum(n)/rows.length*10)/10:null;
     return {weeks:rows.length,minutes:sum(0),games:sum(1),tries:sum(2),points:sum(3),progress:sum(4)/100,form:avg(5),fitness:avg(6)};
   }
-  function repair(s,line){
+  function repair(s,line,score=p=>p.rating+p.fitness*.2){
     if(!Array.isArray(line)||line.length!==23)return null;
     const available=new Map(Sim.squad(s).filter(p=>!p.injury).map(p=>[p.id,p]));
     if(available.size<23)return null;
-    const ids=line.map(id=>available.delete(id)?id:null);
+    // Garder les choix valides du manager. Traiter toutes les places vacantes
+    // ensemble pour réserver un polyvalent au poste sans autre solution.
+    const ids=Array.from(line,id=>available.delete(id)?id:null);
+    if(ids.every(Boolean))return ids;
     const slots=Sport.slots(s);
+    const missing=slots.filter((_,i)=>!ids[i]);
+    const choices=[...available.values()].sort((a,b)=>score(b)-score(a));
+    const starters=ids.slice(0,15).filter(id=>!id).length;
+    const replacements=Positions.assign(choices,missing,undefined,starters);
+    for(const p of replacements)if(p)available.delete(p.id);
+    const rest=choices.filter(p=>available.has(p.id));
+    let vacancy=0;
     return ids.map((id,i)=>{
       if(id)return id;
-      const pos=slots[i];
-      const rank=p=>(canPlay(p,pos)?250:fronts.includes(pos)===fronts.includes(p.pos)?110:0)+p.rating+p.fitness*.2;
-      const p=[...available.values()].sort((a,b)=>rank(b)-rank(a))[0];
-      available.delete(p.id);
-      return p.id;
+      const match=replacements[vacancy++];
+      if(match)return match.id;
+      const index=rest.findIndex(p=>fronts.includes(slots[i])===fronts.includes(p.pos));
+      return rest.splice(Math.max(0,index),1)[0].id;
     });
   }
   function apply(s,line){
@@ -108,31 +116,25 @@ const Rotations=(()=>{
   function suggestion(s,lines=[]){
     const tally=new Map();
     for(const ids of lines)for(const id of ids.slice(0,15))tally.set(id,(tally.get(id)||0)+1);
-    const choices=Sim.squad(s).filter(p=>!p.injury);
     const rank=p=>p.rating+(p.form-6.5)*1.5-(100-p.fitness)*.22-(tally.get(p.id)||0)*6;
-    choices.sort((a,b)=>rank(b)-rank(a));
-    const slots=Sport.slots(s);
-    const ids=slots.map(pos=>{
-      const i=choices.findIndex(p=>canPlay(p,pos));
-      return i<0?null:choices.splice(i,1)[0].id;
-    });
-    return repair(s,ids);
+    return repair(s,Array(23).fill(null),rank);
   }
   function coverage(s,line=s.line){
     const xv=line.slice(0,15).map(id=>s.players[id]);
     const bench=line.slice(15).map(id=>s.players[id]);
-    const choices=pos=>bench.filter(p=>canPlay(p,pos)).sort((a,b)=>b.rating-a.rating);
+    const choices=pos=>bench.filter(p=>Positions.canPlay(p,pos)).sort((a,b)=>b.rating-a.rating);
     const forwards=bench.filter(p=>fronts.includes(p.pos)).length;
     const roles=Object.fromEntries(Object.keys(POS).map(pos=>[pos,choices(pos)]));
+    // Un pilier aussi formé au talonnage ne peut pas couvrir deux sorties.
+    const safe=roles.HK.some(h=>new Set(roles.PR.filter(p=>p.id!==h.id).map(p=>p.id)).size>=2);
     const bestKick=p=>Sport.skills(p).kick;
     const opener=roles.FH[0]||[...bench].sort((a,b)=>{
       const score=p=>bestKick(p)+Sport.skills(p).pass-100*Number(fronts.includes(p.pos));
       return score(b)-score(a);
     })[0];
-    const off=xv[9];
     xv[9]=opener;
-    const kicker=xv.find(p=>p.id===s.kicker)||(opener.pos===off.pos?opener:[...xv].sort((a,b)=>bestKick(b)-bestKick(a))[0]);
-    return {forwards,roles,opener,kicker,covered:!!roles.FH.length};
+    const kicker=xv.find(p=>p.id===s.kicker)||roles.FH[0]||[...xv].sort((a,b)=>bestKick(b)-bestKick(a))[0];
+    return {forwards,roles,opener,kicker,covered:!!roles.FH.length,safe};
   }
   return {begin,week,upcoming,form,repair,apply,store,proposed,suggestion,coverage,canUse};
 })();

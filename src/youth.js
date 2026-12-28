@@ -148,7 +148,7 @@ const Youth=(()=>{
        if((sign===1?a:b)===s.id&&kids.length){
          for(const p of kids){(p.espoir??={games:0,tries:0,points:0}).games++;if(p.rating<p.pot)p.growth+=.047}
          for(let i=0;i<tries;i++){const p=Sim.pick(s,kids);p.espoir.tries++;p.espoir.points+=5}
-         (kids.find(p=>p.pos==='FH')||kids[0]).espoir.points+=pts-tries*5;
+         (kids.find(p=>Positions.canPlay(p,'FH'))||kids[0]).espoir.points+=pts-tries*5;
        }
        return pts;
      });
@@ -176,7 +176,7 @@ const Youth=(()=>{
    const urgency=left<=0?'Dernière semaine':left+' sem. restante'+(left>1?'s':'');
    return `<section class="panel pad yu-dossier" data-prospect="${p.id}">
      <div class="row between wrap"><h2>${esc(p.name)}</h2>${tag(label)}</div>
-     <p>${COUNTRY[p.nat]} · ${p.age} ans · ${POS[p.pos]}</p>
+     <p>${COUNTRY[p.nat]} · ${p.age} ans · ${Positions.label(p)}</p>
      <table class="yu-evaluation" aria-label="Estimations de ${esc(p.name)}">
        <thead><tr><th>Rapport</th><th>Niveau</th><th>Potentiel</th></tr></thead>
        <tbody>

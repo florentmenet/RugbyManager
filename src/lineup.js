@@ -19,6 +19,7 @@ const Lineup = (() => {
     maul:'Construisez vos attaques sur les touches et les ballons portés.'
   };
   const short = {PR:'Pilier',HK:'Talonneur',LK:'2ᵉ ligne',BR:'3ᵉ ligne',SH:'Mêlée',FH:'Ouverture',CE:'Centre',WG:'Ailier',FB:'Arrière'};
+  const positions=p=>Positions.all(p).map(k=>short[k]).join(' / ');
   // Sur les étiquettes, écarter les prénoms intermédiaires les plus longs
   // tout en conservant les particules et les patronymes doubles hispaniques.
   function surname(p) {
@@ -30,10 +31,10 @@ const Lineup = (() => {
     return words.slice(start===-1?-1:start).join(' ');
   }
   const energy = p => p.fitness<65?'#ff8b87':p.fitness<84?'#ffcb71':'var(--mint)';
-  const wrong = (p,i) => i>=0 && i<15 && p.pos!==KIT[i] && p.previousPos!==KIT[i];
+  const wrong = (p,i) => i>=0 && i<15 && !Positions.canPlay(p,KIT[i]);
   const out = p => !p || !!p.injury;
   const label = (p,i) => [
-    i>=0?'N° '+(i+1):'Réserve', p.name, POS[p.pos], 'Niveau '+p.rating,
+    i>=0?'N° '+(i+1):'Réserve', p.name, Positions.label(p), 'Niveau '+p.rating,
     'Condition '+p.fitness+' %', wrong(p,i)?'Hors poste · '+POS[KIT[i]]+' attendu':'',
     p.id===s.captain?'Capitaine':'', p.id===s.kicker?'Buteur':'',
     p.injury?'Indisponible '+p.injury+' sem.':''
@@ -86,7 +87,7 @@ const Lineup = (() => {
   }
   function token(p,i,team) {
     const [x,y]=spots[i], title=esc(label(p,i));
-    const fit=selected && selected!==p.id && !wrong(s.players[selected],i);
+    const fit=selected && selected!==p.id && !wrong(s.players[selected],i) && !wrong(p,s.line.indexOf(selected));
     return `<button type="button" class="lu-token ${fit?'lu-fit':''} ${wrong(p,i)?'lu-wrong':''}"
         data-act="lu-pick" data-id="${p.id}" style="left:${x}%;top:${y}%;--lu-energy:${energy(p)}"
         aria-label="${title}" title="${title}" aria-pressed="${selected===p.id}">
@@ -105,7 +106,7 @@ const Lineup = (() => {
     const count=xv.filter(wrong).length;
     if(!selected)return `<span>${icon('arrow-left-right',16)} Choisissez deux joueurs à échanger.</span>${count?`<strong>${count} hors poste</strong>`:''}`;
     const p=s.players[selected];
-    return `<span aria-live="polite">${icon('arrow-left-right',16)} <b>${esc(p.name)}</b> · ${short[p.pos]} · ${p.fitness} %</span>
+    return `<span aria-live="polite">${icon('arrow-left-right',16)} <span class="lu-selection"><b>${esc(p.name)}</b><small>${positions(p)} · ${p.fitness} %</small></span></span>
       <span>${profile(p)}<button type="button" class="lu-profile" data-act="lu-clear" title="Annuler" aria-label="Annuler">${icon('x',16)}</button></span>`;
   }
   function control(label,key,options,tip='') {
@@ -158,8 +159,8 @@ const Lineup = (() => {
     const who=s.players[selected];
     if(!who||p.id===who.id||out(p))return false;
     const i=s.line.indexOf(selected);
-    const role=i>=0&&i<15?KIT[i]:who.pos;
-    return p.pos===role||p.previousPos===role;
+    if(i>=0&&i<15)return Positions.canPlay(p,KIT[i]);
+    return (i>=0||s.line.includes(p.id))&&Positions.all(who).some(role=>Positions.canPlay(p,role));
   }
   function row(p,i){
     const title=esc(label(p,i));
@@ -167,13 +168,13 @@ const Lineup = (() => {
       <button type="button" class="lu-player ${fits(p)?'lu-fit':''}" data-act="lu-pick" data-id="${p.id}"
         aria-label="${title}" title="${title}" aria-pressed="${selected===p.id}" ${out(p)?'disabled':''}>
         <b>${selected===p.id?icon('check',16):i<0?icon('shirt',16):i+1}</b>
-        <span>${esc(p.name)}<small>${short[p.pos]} · <span style="color:${out(p)?'#ff9898':energy(p)}">${out(p)?'Blessé · '+p.injury+' sem.':p.fitness+' %'}</span></small></span>
+        <span>${esc(p.name)}<small><span class="lu-positions">${positions(p)}</span><span style="color:${out(p)?'#ff9898':energy(p)}">${out(p)?'Blessé · '+p.injury+' sem.':p.fitness+' %'}</span></small></span>
         <strong>${p.rating}</strong>
       </button>${profile(p)}</div>`;
   }
   function reserveList(squad){
     const q=norm(query.trim());
-    const list=squad.filter(p=>!s.line.includes(p.id)&&norm(p.name+' '+POS[p.pos]+' '+short[p.pos]).includes(q));
+    const list=squad.filter(p=>!s.line.includes(p.id)&&norm(p.name+' '+Positions.label(p)+' '+positions(p)).includes(q));
     list.sort((a,b)=>Number(fits(b))-Number(fits(a))||a.injury-b.injury||b.rating-a.rating||a.name.localeCompare(b.name,'fr'));
     return list.map(p=>row(p,-1)).join('')||'<div class="lu-empty">Aucun réserviste trouvé.</div>';
   }
@@ -288,11 +289,13 @@ const Lineup = (() => {
     toast(warning?warning.name+' joue hors de son poste.':surname(outgoing)+' ↔ '+surname(incoming));
   }
   function coverage(){
-    const {forwards,roles,opener,kicker,covered}=Rotations.coverage(s);
+    const {forwards,roles,opener,kicker,covered,safe}=Rotations.coverage(s);
     const ten=s.players[s.line[9]];
-    const count=pos=>pos==='PR'?2:1;
-    const safe=['PR','HK'].every(pos=>roles[pos].filter(p=>p.pos===pos).length>=count(pos));
-    const rows=Object.entries(roles).map(([role,players])=>`<div class="lu-cover-row"><b>${POS[role]}</b><span>${players.map(p=>esc(surname(p))).join(' · ')||'<span class="muted">Aucun spécialiste</span>'}</span></div>`).join('');
+    const names=(role,players)=>players.map(p=>{
+      const name=esc(surname(p));
+      return p.pos===role?name:`<span class="pot" title="${esc(Positions.label(p))}">${name}</span>`;
+    }).join(' · ');
+    const rows=Object.entries(roles).map(([role,players])=>`<div class="lu-cover-row"><b>${POS[role]}</b><span>${names(role,players)||'<span class="muted">Aucun spécialiste</span>'}</span></div>`).join('');
     openModal('Couverture du banc',`<div class="lu-coverage">
       <div class="row between wrap"><h2>${forwards} avants · ${8-forwards} arrières</h2>${benchButtons(forwards)}</div>
       <p>Choisissez une répartition pour recomposer le banc sans toucher au XV de départ.</p>
@@ -302,19 +305,28 @@ const Lineup = (() => {
        <div class="row wrap">${icon('goal',17)} Buteur après le changement · <b>${esc(kicker.name)}</b></div>
       </div>
       <div class="row wrap">${tag(safe?'Première ligne couverte':'Vérifiez les deux piliers et le talonneur',safe?'mint':'pink')}</div>
+      ${Object.entries(roles).some(([pos,players])=>players.some(p=>p.pos!==pos))?'<p>En <span class="pot">violet</span>, les joueurs qui maîtrisent aussi ce poste. Trois remplaçants distincts sont nécessaires en première ligne.</p>':''}
       ${rows}</div>`);
   }
   function duel(pick=selected,other=''){
     const squad=Sim.squad(s).sort((a,b)=>b.rating-a.rating);
     const p=squad.find(p=>p.id===pick)||s.players[s.line[9]];
-    const choices=squad.filter(q=>q.id!==p.id).sort((a,b)=>Number(b.pos===p.pos)-Number(a.pos===p.pos));
+    const idx=s.line.indexOf(p.id),role=idx>=0&&idx<15?KIT[idx]:p.pos;
+    const fit=q=>{
+      const slot=s.line.indexOf(q.id);
+      if(out(q))return -1;
+      if(Positions.canPlay(q,role))return wrong(p,slot)||(idx<0&&slot<0)?2:3;
+      return Positions.all(p).some(pos=>Positions.canPlay(q,pos))?1:0;
+    };
+    const choices=squad.filter(q=>q.id!==p.id).sort((a,b)=>fit(b)-fit(a));
     const q=choices.find(q=>q.id===other)||choices[0];
     duelIds=[p.id,q.id];
     const dropdown=(key,list,choice)=>sel('lu-duel-'+key,
-      Object.fromEntries(list.map(t=>[t.id,t.name+' · '+short[t.pos]])),choice.id,'Joueur '+key);
+      Object.fromEntries(list.map(t=>[t.id,t.name+' · '+positions(t)])),choice.id,'Joueur '+key);
     const heading=(t,key,list)=>{
       const idx=s.line.indexOf(t.id);
       return `<div>${dropdown(key,list,t)}
+        <small class="lu-duel-positions">${positions(t)}</small>
         <div class="row wrap between">${tag(idx<0?'Réserviste':(idx<15?'Titulaire':'Banc')+' · '+(idx+1))}
         ${rating(t.rating)}</div></div>`;
     };
@@ -325,6 +337,7 @@ const Lineup = (() => {
     };
     const rows=[['Matchs','games'],['Temps de jeu','minutes',' min'],['Essais','tries'],['Points','points'],['Forme moyenne','form',' / 10'],['Condition moyenne','fitness',' %'],['Progression¹','progress',' %']];
     const playable=!out(p)&&!out(q)&&duelIds.some(id=>s.line.includes(id));
+    const misplaced=playable?[p,q].filter((t,i)=>wrong(t,s.line.indexOf(duelIds[1-i]))):[];
     const summary=t=>!t.weeks?'Aucune semaine':t.weeks+' semaine'+(t.weeks>1?'s':'');
     openModal('Duel pour le maillot',`<div class="lu-duel">
       <div class="lu-pair">${heading(p,1,squad)}${heading(q,2,choices)}</div>
@@ -333,6 +346,7 @@ const Lineup = (() => {
       <div class="lu-duel-row"><b>${summary(a)}</b><span>Observées</span><b>${summary(b)}</b></div>
       ${a.weeks||b.weeks?rows.map(([name,key,unit])=>line(name,a.weeks?a[key]:null,b.weeks?b[key]:null,unit)).join(''):'<p>Les premières observations seront disponibles après la simulation d’une semaine.</p>'}
       ${a.weeks||b.weeks?'<small>¹ Part d’un point de général acquise sur la période, entraînement et temps de jeu compris.</small>':''}
+      ${misplaced.length?`<p class="lu-warning">${misplaced.map(t=>esc(t.name)).join(' et ')} ${misplaced.length===1?'jouerait':'joueraient'} hors poste après cet échange.</p>`:''}
       <div class="modalfoot">${playable?btn('lu-trade','Échanger les deux joueurs','arrow-left-right','primary'):'<small>Pour les échanger, choisissez deux joueurs disponibles dont au moins un dans les 23.</small>'}</div></div>`);
   }
   function planner(){
@@ -374,10 +388,10 @@ const Lineup = (() => {
     const {fixture:f,ids,index}=edit;
     const slots=Sport.slots(s),squad=Sim.squad(s).filter(p=>!out(p));
     const rows=ids.map((id,i)=>{
-      const options=squad.slice().sort((a,b)=>Number(b.pos===slots[i])-Number(a.pos===slots[i])||b.rating-a.rating);
+      const options=squad.slice().sort((a,b)=>Number(Positions.canPlay(b,slots[i]))-Number(Positions.canPlay(a,slots[i]))||b.rating-a.rating);
       const cells=options.map(p=>{
         const slot=ids.indexOf(p.id);
-        return `<option value="${p.id}" ${id===p.id?'selected':''}>${esc(p.name)} · ${short[p.pos]} · ${p.rating}${slot>=0&&slot!==i?' · n° '+(slot+1):''}</option>`;
+        return `<option value="${p.id}" ${id===p.id?'selected':''}>${esc(p.name)} · ${positions(p)} · ${p.rating}${slot>=0&&slot!==i?' · n° '+(slot+1):''}</option>`;
       }).join('');
       const bad=wrong(s.players[id],i);
       return `<label class="lu-slot ${bad?'lu-off':''}"><b>${i+1}</b><select data-lu-slot="${i}" aria-label="Maillot ${i+1}">${cells}</select></label>`;

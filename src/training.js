@@ -117,7 +117,7 @@ const Training=(()=>{
  // ni au calendrier, ni aux minutes officielles, ni au générateur de la saison.
  function options(w,pos){
    const xv=w.line.slice(8,10);
-   return Sim.squad(w).filter(p=>!p.injury&&!xv.includes(p.id)&&(p.pos===pos||p.previousPos===pos))
+   return Sim.squad(w).filter(p=>!p.injury&&!xv.includes(p.id)&&Positions.canPlay(p,pos))
      .sort((a,b)=>b.rating-a.rating||b.fitness-a.fitness);
  }
  function pairs(w){
@@ -177,7 +177,7 @@ const Training=(()=>{
    const reserves=Sim.optimal(pool).slice(0,15).map(id=>w.players[id]);
    const foe=opponent(w);
    const mock=(list,tactic)=>({name:'Atelier',manual:true,tactic,intensity:'normal',captain:list[7].id,kicker:list[9].id,
-     lineup:list.map(p=>({id:p.id,name:p.name,age:p.age,fitness:p.fitness,pos:p.pos,rating:p.rating,skills:Sport.skills(p)}))});
+     lineup:list.map(p=>({id:p.id,name:p.name,age:p.age,fitness:p.fitness,pos:p.pos,secondary:Positions.secondary(p),rating:p.rating,skills:Sport.skills(p)}))});
    const game=Match.start(mock(xv,w.tactic),mock(reserves,foe.tactic),week(w)*97+w.id.length);
    for(let i=0;i<4;i++)Match.step(game);
    const most=game.away.lineup.slice().sort((a,b)=>{
@@ -314,14 +314,14 @@ const Training=(()=>{
  }
  function view(){
    const list=Sim.squad(s).sort((a,b)=>(b.rating-b.initial+b.growth)-(a.rating-a.initial+a.growth));
-   const rows=list.map(p=>`<button class="trainingline" data-act="player" data-id="${p.id}"><b>${esc(p.name)}</b><span>${programs[p.training]}</span>${rating(p.rating)}<span class="positive">+${p.rating-p.initial}</span><span>${p.injury?'Blessé':p.rating===100?'Sommet atteint':p.rating>=p.pot||p.age>=34?Generations.signal(s,p)?'Sous observation':'Stabilisé':Math.floor(100*p.growth)+' %'}${bar(p.growth*100)}</span><b class="pot">${potText(p)} POT</b></button>`).join('');
+   const rows=list.map(p=>`<button class="trainingline" data-act="player" data-id="${p.id}"><b>${esc(p.name)}</b><span>${Development.active(p)?.name||programs[p.training]}</span>${rating(p.rating)}<span class="positive">+${p.rating-p.initial}</span><span>${p.injury?'Blessé':p.rating===100?'Sommet atteint':p.rating>=p.pot||p.age>=34?Generations.signal(s,p)?'Sous observation':'Stabilisé':Math.floor(100*p.growth)+' %'}${bar(p.growth*100)}</span><b class="pot">${potText(p)} POT</b></button>`).join('');
    return `<div class="stack tr-page">
      ${training()}
      <div class="row between wrap"><h2>Ateliers de la semaine</h2>${more('lineup','Composition')}</div>
      ${s.week<=52?`<div class="tr-workshops">${links()}${oppositionCard()}${scenarioCard()}</div>`:'<p>Les ateliers reprendront en juillet.</p>'}
      <div class="gridtwo"><section class="panel pad"><h2>Programme de fond</h2><p>La séance s’ajoute à ce programme chaque semaine jusqu’à sa désactivation. La fatigue affichée réduit la récupération de fin de semaine. Les exercices techniques améliorent les aptitudes ciblées de 1 à 3 points en match.</p>${field('Priorité collective',sel('training',TRAIN,s.training))}</section>
      <section class="panel pad"><h2>Consignes du prochain match</h2><p>Une intensité élevée augmente le rythme du match, les fautes et la fatigue.</p><div class="gridtwo">${field('Plan de jeu',sel('tactic',PLANS,s.tactic))}${field('Intensité en match',sel('intensity',INTENSITY,s.intensity))}</div></section></div>
-     ${Rival.view()}<section class="panel">${headline('Progression individuelle',more('squad','Effectif'))}<p class="padtext">Cliquez sur un joueur pour changer son programme individuel.</p>${rows}</section></div>`;
+     ${Rival.view()}<section class="panel">${headline('Progression individuelle',more('individual','Plans individuels'))}<p class="padtext">Sur la fiche de chaque joueur, ouvrez le plan individuel pour choisir son profil technique et sa charge.</p>${rows}</section></div>`;
  }
  function action(act,d){
    if(!act.startsWith('tr-'))return false;

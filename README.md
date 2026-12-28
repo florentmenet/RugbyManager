@@ -1,4 +1,4 @@
-# Rugby Manager · Version 3.0
+# Rugby Manager · Version 3.1
 
 Dirige un club ou une sélection de rugby à XV, construis ton effectif et dispute autant de saisons que tu veux. Tu peux aussi cumuler les deux fonctions en cours de carrière.
 
@@ -8,9 +8,47 @@ Ouvre `RugbyManager.html` dans un navigateur récent. Il contient les effectifs,
 
 ![L’accueil du Stade Toulousain avant la réception de Bordeaux Bègles](docs/tableau-de-bord.png)
 
-[Composition](docs/composition.png) · [Entraînement](docs/entrainement.png) · [Profils remarqués](docs/generations.png)
+[Équipe](docs/equipe.png) · [Composition](docs/composition.png) · [Entraînement](docs/entrainement.png) · [Profils remarqués](docs/generations.png)
 
-## Prendre en main la version 3.0
+## Choisir un profil technique
+
+Ouvre **Équipe → Plans individuels** ou clique sur **Plan individuel** dans la fiche d’un joueur. Les réservistes, les jeunes du centre et les internationaux convoqués ont accès aux mêmes exercices. Choisis un joueur, puis l’un de ses postes maîtrisés. L’étoile signale son poste principal.
+
+![Choix du profil et aperçu des gains du demi d’ouverture](docs/plans-individuels.png)
+
+Chaque poste propose quatre orientations. Compare les aptitudes, le délai estimé et les éventuels points à réaffecter avant de cliquer sur **Appliquer le profil**. Le changement de charge, lui, prend effet dès sa sélection.
+
+| Poste | Profils disponibles |
+| --- | --- |
+| Pilier | Pilier de mêlée, bélier, pilier mobile, premier relais |
+| Talonneur | Lanceur de précision, talonneur gratteur, dynamiteur, patron du pack |
+| Deuxième ligne | Tour de contrôle, pousseur, plaqueur de ligne, avant de liaison |
+| Troisième ligne | Chasseur de ballons, n° 8 perforateur, coureur de couloir, contreur en touche |
+| Demi de mêlée | Éjecteur, stratège, franc-tireur, spécialiste de la boîte |
+| Demi d’ouverture | Chef d’orchestre, buteur de précision, ouvreur attaquant, gestionnaire |
+| Centre | Premier centre puissant, deuxième ouvreur, verrou défensif, perceur de ligne |
+| Ailier | Finisseur, ailier dézoné, ailier de puissance, chasseur de chandelles |
+| Arrière | Relanceur, dernier rempart, arrière long jeu, arrière créateur |
+
+Un **finisseur** travaille sa vitesse, ses appuis et son sang-froid. Les trois aptitudes visées peuvent gagner respectivement 4, 3 et 2 points, dans la limite de 99 par aptitude. Ces gains comptent en match, même si le général est stabilisé. Le plan ne relève pas le plafond du joueur.
+
+- En charge **Standard**, il faut 2 semaines par point jusqu’à 22 ans, 3 semaines de 23 à 29 ans et 4 semaines à partir de 30 ans.
+- **Progression intensive** accélère la spécialisation de 25 % et coûte 4 points de condition une semaine sur deux. Une blessure, la reprise progressive ou la charge **Récupération** mettent le profil en pause.
+- Un changement de profil conserve les points acquis et remet à zéro le point en cours. À partir de neuf points acquis, chaque nouveau point remplace un point de l’ancienne spécialisation. L’aperçu indique les baisses attendues.
+
+[Exemple de changement de profil](docs/reorientation.png)
+
+## Utiliser un joueur polyvalent
+
+Les postes secondaires sont simulés. Dans la partie de découverte, environ 82 % des joueurs sont monopostes. Certains profils sont définis individuellement et les autres sont attribués de façon stable selon le joueur et son poste. Les nouveaux espoirs peuvent aussi être polyvalents.
+
+- Pour chercher un arrière qui couvre le 10, ouvre **Recrutement → Transferts**, choisis **Demi d’ouverture** puis **Polyvalents**. Les missions de recrutement tiennent aussi compte des postes secondaires. Pour les jeunes, le profil de détection **Polyvalent** cible directement ces joueurs.
+- En **Composition**, un joueur peut porter tous les maillots qu’il maîtrise sans pénalité de placement. Par exemple, [Thomas Ramos couvre le 15 et le 10](docs/poste-secondaire.png). Les rotations et l’adjoint tiennent compte de ces possibilités. La première ligne requiert trois remplaçants distincts.
+- Tu peux travailler un profil de n’importe quel poste maîtrisé. Pour changer le poste principal, utilise **Préparation physique et reconversion** dans la fiche. Une reconversion vers un poste déjà maîtrisé demande trois semaines. Les autres choix dépendent des postes proches.
+
+Les sauvegardes 3.0 sont compatibles. Une rencontre déjà lancée conserve les postes connus au coup d’envoi. Tu peux reprendre la saison en cours et choisir tes premiers profils dès la mise à jour.
+
+## Naviguer dans la carrière
 
 Bascule entre **Accueil, Équipe, Recrutement, Compétitions, Club et Plus** avec les flèches gauche et droite ou les touches 1 à 6. Sur téléphone, balaie les tuiles. La touche **Échap** revient à la rubrique et **/** ouvre la recherche de joueurs.
 

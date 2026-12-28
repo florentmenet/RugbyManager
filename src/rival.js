@@ -58,16 +58,14 @@ const Rival=(()=>{
   // Réserver d'abord les spécialistes. En cas de pénurie, le second poste et
   // la polyvalence permettent d'éviter de placer un trois-quarts dans le pack.
   function take(pool,roles){
-    const lineup=roles.map(pos=>{
-      const i=pool.findIndex(p=>p.pos===pos);
-      return i<0?null:pool.splice(i,1)[0];
-    });
+    const lineup=Positions.assign(pool,roles);
+    for(const p of lineup)if(p)pool.splice(pool.indexOf(p),1);
     for(let i=0;i<roles.length;i++)if(!lineup[i]){
       const pos=roles[i];
       let best=-1,score=-Infinity;
       for(let j=0;j<pool.length;j++){
         const p=pool[j],same=forward(pos)===forward(p.pos);
-        const suitability=(p.previousPos===pos?48:same?22:0)+(same&&p.profil==='multi'?5:0)-
+        const suitability=(same?22:0)-
           ((p.pos==='PR'||p.pos==='HK')&&pos!=='HK'&&pos!=='PR'?9:0)-j*.4;
         if(suitability>score){best=j;score=suitability}
       }
@@ -140,7 +138,7 @@ const Rival=(()=>{
     const line=xv.concat(bench),ids=line.map(p=>p.id);
     if(new Set(ids).size!==23)return null;
     const captain=bestMember(xv,(p,a)=>a.leadership+.2*a.nerve+.1*p.age);
-    const kicker=bestMember(xv,(p,a)=>a.kick+.2*a.nerve+(p.pos==='FH'||p.pos==='FB'?4:0));
+    const kicker=bestMember(xv,(p,a)=>a.kick+.2*a.nerve+(Positions.canPlay(p,'FH')||Positions.canPlay(p,'FB')?4:0));
     const intensity=rest===2?'low':decisive&&style.bold>=3&&xv.every(p=>p.fitness>=74)?'high':'normal';
     const strategy={defense,conquest,target,bench:bench.filter(p=>forward(p.pos)).length};
     return {ids,tactic,strategy,intensity,captain,kicker,metrics,context};

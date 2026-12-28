@@ -37,11 +37,9 @@ const Sim=(()=>{
  const priority=p=>p.rating-(100-p.fitness)*.23+(p.form-6.5)*1.5;
  const front=['PR','HK','LK','BR'];
  function optimal(list,limit=23){
-   const pool=list.filter(active).sort((a,b)=>priority(b)-priority(a)), slots=KIT.slice();
-   const chosen=slots.map(pos=>{
-    const i=pool.findIndex(p=>p.pos===pos);
-    return i===-1?null:pool.splice(i,1)[0].id;
-   });
+   const ranked=list.filter(active).sort((a,b)=>priority(b)-priority(a)),slots=KIT;
+   const chosen=Positions.assign(ranked,slots).map(p=>p?.id);
+   const used=new Set(chosen),pool=ranked.filter(p=>!used.has(p.id));
    for(let j=0;j<chosen.length;j++) if(!chosen[j]){
     const i=pool.findIndex(p=>front.includes(p.pos)===front.includes(slots[j]));
     chosen[j]=pool.splice(Math.max(0,i),1)[0]?.id||null;
@@ -54,16 +52,18 @@ const Sim=(()=>{
    else {
     const ids=new Set(s.line);
     const rest=list.filter(p=>!ids.has(p.id)).sort((a,b)=>priority(b)-priority(a));
-    s.line=s.line.map((id,i)=>{
-      if(selected.has(id))return id;
-      const best=rest.findIndex(p=>p.pos===KIT[i]);
-      return rest.splice(Math.max(0,best),1)[0]?.id;
-    }).filter(Boolean);
+    const holes=Sport.slots(s).filter((_,i)=>!selected.has(s.line[i]));
+    if(holes.length){
+      const starters=s.line.slice(0,15).filter(id=>!selected.has(id)).length;
+      const choices=Positions.assign(rest,holes,null,starters);
+      const used=new Set(choices),spares=rest.filter(p=>!used.has(p));
+      s.line=s.line.map(id=>selected.has(id)?id:(choices.shift()||spares.shift())?.id).filter(Boolean);
+    }
    }
    const xv=s.line.slice(0,15);
    if(!xv.includes(s.captain)||auto)s.captain=xv.slice().sort((a,b)=>s.players[b].rating-s.players[a].rating)[0];
    if(auto&&s.strategy?.[s.id])Sport.arrange(s);
-   if(!xv.includes(s.kicker)||auto)s.kicker=xv.find(id=>s.players[id].pos==='FH')||xv[9];
+   if(!xv.includes(s.kicker)||auto)s.kicker=Positions.canPlay(s.players[xv[9]],'FH')?xv[9]:xv.find(id=>Positions.canPlay(s.players[id],'FH'))||xv[9];
  }
  function notify(s,section,title,text,link='inbox'){
   s.news.unshift({id:++s.mail,year:s.year,week:Math.min(52,s.week),section,title,text,link,read:false});
@@ -240,7 +240,7 @@ const Sim=(()=>{
      const scout=s.scouts.find(v=>v.id===j.staff),a=scout&&{...scout,precision:team(s).national?0:Finance.effect(s,'network')};
      if(!a)continue;
      if(j.youth){Youth.month(s,j,a);continue;}
-     let candidates=all(s).filter(p=>(!team(s).national?p.club!==s.id:eligible(p,team(s))&&!s.callups.includes(p.id))&&(!j.player||p.id===j.player)&&(!j.pos||p.pos===j.pos)&&(!j.nat||p.nat===j.nat)&&(!j.max||p.age<=j.max));
+     let candidates=all(s).filter(p=>(!team(s).national?p.club!==s.id:eligible(p,team(s))&&!s.callups.includes(p.id))&&(!j.player||p.id===j.player)&&(!j.pos||Positions.canPlay(p,j.pos))&&(!j.nat||p.nat===j.nat)&&(!j.max||p.age<=j.max));
      const ranked=candidates.map(p=>[p,p.pot*.65+p.rating*.35+rand(s)*(6-a.quality)*3]).sort((a,b)=>b[1]-a[1]);
      const found=ranked.slice(0,3+a.quality).map(([p])=>p);
      for(const p of found)s.reports[p.id]=Math.min(100,(s.reports[p.id]||0)+25+a.quality*12+a.precision+(j.player?26:0));
@@ -378,16 +378,18 @@ const Sim=(()=>{
    const recover=session?.recover??({physical:13,skills:18,rest:29,youth:19,balanced:20})[training];
    p.fitness=Math.min(100,p.fitness+recover+int(s,-1,2));
    if(p.training==='recovery')p.fitness=Math.min(100,p.fitness+6);
+   const specialized=own&&p.tech?.focus&&Development.week(s,p);
    if(recovering)MatchPlan.rehab(s,p);
    const exceptional=Generations.chosen(s,p);
-   if(p.rating>=Generations.ceiling(s,p)||(!exceptional&&p.age>=34))return;
+   const capped=p.rating>=Generations.ceiling(s,p)||(!exceptional&&p.age>=34);
+   if(!recovering&&p.training==='growth'&&s.week%2===0&&(!capped||specialized))p.fitness=Math.max(40,p.fitness-4);
+   if(capped)return;
    const rate=p.age<=21?.054:p.age<=24?.042:p.age<=28?.023:.012;
    const method=session?.method??(training==='rest'?.5:training==='youth'?(p.age<=23?1.5:.65):training==='skills'?1.17:training==='physical'?1.1:1);
    const improvement=academy?Finance.effect(s,'academy'):p.club===s.id?Finance.effect(s,'training'):0;
    let factor=Sport.growth(p)*(academy?.95+s.director.quality*.21:1)*(1+improvement/100);
    if(!recovering&&p.training==='growth')factor*=1.24;
    if(p.training==='recovery')factor*=.60;
-   if(!recovering&&p.training==='growth'&&s.week%2===0)p.fitness=Math.max(40,p.fitness-4);
    // Les derniers points sont les plus difficiles à gagner. Un joueur sans
    // club ni convocation ne dispose pas d’un programme professionnel.
    const mastery=clamp((100-p.rating)/23,.18,1)**.92;

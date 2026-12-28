@@ -64,14 +64,14 @@ const featureArt=(t,d='')=>`<div class="artnumber">${t}${tiny(d)}</div>`;
  const hubs=['home','equipe','recrutement','competitions','club','plus'];
  const labels={
    home:'Accueil',equipe:'Équipe',recrutement:'Recrutement',competitions:'Compétitions',club:'Club',plus:'Plus',
-   inbox:'Messages',squad:'Effectif',lineup:'Composition',infirmerie:'Infirmerie',tactics:'Entraînement',strategie:'Tactiques',staff:'Staff',vestiaire:'Vestiaire',
+   inbox:'Messages',squad:'Effectif',lineup:'Composition',infirmerie:'Infirmerie',tactics:'Entraînement',individual:'Plans individuels',strategie:'Tactiques',staff:'Staff',vestiaire:'Vestiaire',
    market:'Transferts',reports:'Supervision',deals:'Offres',youth:'Détection',academy:'Centre de formation',espoirs:'Espoirs',
    calendar:'Calendrier',table:'Classement',resultats:'Résultats',cups:'Coupes et tournées',statistiques:'Statistiques',history:'Palmarès',
    board:'Direction',finance:'Finances',infrastructures:'Infrastructures',objectifs:'Objectifs',museum:'Musée',
    journal:'Actualités',career:'Ma carrière',archives:'Archives',commandes:'Commandes',settings:'Sauvegardes',new:'Nouvelle carrière'
  };
  const children=[
-   ['inbox'],['squad','lineup','infirmerie','tactics','strategie','staff','vestiaire'],
+   ['inbox'],['squad','lineup','infirmerie','tactics','individual','strategie','staff','vestiaire'],
    ['market','reports','deals','youth','academy','espoirs'],
    ['calendar','table','resultats','cups','statistiques','history'],
    ['board','finance','infrastructures','objectifs','museum'],
@@ -128,7 +128,7 @@ const featureArt=(t,d='')=>`<div class="artnumber">${t}${tiny(d)}</div>`;
      card('squad','users',list.length+' joueurs',outfit(),'outfit'),
      card('lineup','shirt','XV de départ · Banc · '+status(Math.max(0,list.length-s.line.length),'réserviste','réservistes'),miniPitch(),'formation',true),
      card('infirmerie','heart-pulse',injuries?status(injuries,'blessé','blessés'):'Aucun blessé',medical(),'med')
-   )+smallCards([['tactics','dumbbell',Training.label(s),'golden'],['strategie','clipboard-pen',PLANS[s.tactic],'aqua'],['staff','contact-round','Encadrement sportif','blue'],['vestiaire','messages-square','Capitaine et cadres','pink']]);
+   )+smallCards([['tactics','dumbbell',Training.label(s),'golden'],['individual','target',status(list.filter(p=>Development.active(p)).length,'profil actif','profils actifs'),'lilac'],['strategie','clipboard-pen',PLANS[s.tactic],'aqua'],['staff','contact-round','Encadrement sportif','blue'],['vestiaire','messages-square','Capitaine et cadres','pink']]);
  }
  function recrutement(){
    const ids=Sim.league(s).teams.filter(k=>k!==s.id).slice(0,3);
@@ -227,9 +227,9 @@ const featureArt=(t,d='')=>`<div class="artnumber">${t}${tiny(d)}</div>`;
    const hub=hubs[area(page)],main=Object.hasOwn(portals,page);
    const view=main?portals[page]:Object.hasOwn(extra,page)?extra[page]:Object.hasOwn(views,page)?views[page]:home;
    const name=title(page),back=action(hub,icon('arrow-left',17)+title(hub),'vm-back','Retour · '+title(hub));
-   const link=page==='lineup'?more('tactics','Entraînement'):page==='tactics'?more('lineup','Composition'):'';
+   const link=page==='lineup'?more('tactics','Entraînement'):page==='tactics'?more('individual','Plans individuels'):page==='individual'?more('tactics','Entraînement'):'';
    const head=main?introduction():`<div class="vm-heading">${back}<h1>${name}</h1>${link}</div>`;
-   document.title=name+' · Rugby Manager 3.0';
+   document.title=name+' · Rugby Manager 3.1';
    return `<div class="vm">${mast()}<main class="vm-stage">${head}${Desk.dual()}<div class="${main?'portal':'vm-detail'}">${view()}</div></main>
      <footer class="vm-footer"><div><kbd>←</kbd><kbd>→</kbd> Rubriques <i></i> <kbd>↑</kbd><kbd>↓</kbd> Sélection <i></i> <kbd>↵</kbd> Ouvrir ${main?'':'<i></i><kbd>Échap</kbd> Retour'}</div>
      ${action('commandes',icon('circle-help',17)+'Commandes','vm-help')}</footer></div>`;

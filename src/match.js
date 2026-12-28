@@ -36,9 +36,13 @@ const Match = (() => {
   const teamAt = (m,s) => s===0 ? m.home : m.away;
   const playable = p => !!p && !p.red && !p.yellowUntil && !p.out;
   const valid = (table,key) => Object.prototype.hasOwnProperty.call(table,key);
+  // Les postes sont figés au coup d'envoi. Une ancienne partie peut ne
+  // connaître que previousPos, même après une nouvelle reconversion en club.
+  const knows=(p,pos)=>p.pos===pos||p.previousPos===pos||!!p.secondary?.includes(pos);
+  const kickingRole=p=>knows(p,'FH')?25:knows(p,'FB')?14:knows(p,'SH')?10:knows(p,'CE')?6:0;
   const positionCost = (p,i) => {
-    if(p.pos===roles[i]||p.previousPos===roles[i]) return 0;
-    if(p.profil==='multi'&&i>=3&&backs.includes(p.pos)===(i>=8))return 2;
+    if(knows(p,roles[i]))return 0;
+    if(!p.secondary&&p.profil==='multi'&&i>=3&&backs.includes(p.pos)===(i>=8))return 2;
     if(p.pos==='PR'||p.pos==='HK'||i<3) return 17;
     if(backs.includes(p.pos)!==(i>=8)) return 16;
     return (i===8||i===9||p.pos==='SH'||p.pos==='FH') ? 9 : 5;
@@ -108,7 +112,7 @@ const Match = (() => {
     on.cameOn=true;
     t.lineup[outIndex]=on;t.lineup[inIndex]=off;
     if(t.captain===off.id)t.captain=on.id;
-    if(t.kicker===off.id)t.kicker=on.pos===off.pos?on.id:null;
+    if(t.kicker===off.id)t.kicker=knows(on,roles[outIndex])?on.id:null;
     t.subs++;
     note(m,m.minute,side,'sub',on,on.name+' remplace '+off.name+'.');
     return true;
@@ -164,11 +168,16 @@ const Match = (() => {
       if(!here)missing++;
       const v=here?p.skills:null;
       const skill=here ? p.rating-positionCost(p,i)-.16*(100-p.energy)+
+        (chase?((v?.nerve??p.rating)-p.rating)*.12:0)+
         (p.feature==='ice'&&chase?5:p.feature==='sub'&&p.cameOn?6:0):26;
       const diff=here?skill-p.rating:0;
       if(here&&p.id===t.captain)lead=clamp(((v?.leadership??skill)-56)*.06,.15,2.4)+(p.feature==='lead'?.85:0);
       if(i<8){
-        pack+=v?.power!==undefined?.4*skill+.6*diff+.34*v.power+.26*v.ruck:skill;
+        // Les avants participent aussi aux passes après contact. Leur
+        // accélération et leurs appuis comptent sur les départs au ras.
+        pack+=v?.power!==undefined?.30*skill+.70*diff+.34*v.power+.26*v.ruck+
+          .06*(v.burst??p.rating)+.04*(v.agility??p.rating):skill;
+        passing+=.2*(v?.pass!==undefined?.7*v.pass+.3*v.vision+diff:skill);
         scrum+=(v?.scrum!==undefined?.66*v.scrum+.34*v.power+diff:skill)*(i<3?2:1);
         ruck+=v?v.ruck+diff:skill;
       }else{
@@ -189,7 +198,7 @@ const Match = (() => {
     const lineout=.4*throwing+.6*catchBall+bias+(instructions.conquest==='contest'?4:0)+targetRisk;
     return {pack:pack/8+plan.pack+bias,run:run/7+plan.run+bias,foot:foot/3+plan.foot+bias,
       scrum:scrum/11+bias+(instructions.conquest==='scrum'?5:0),lineout,
-      def:def/15+bias+(blitz?1.8:0),ruck:ruck/8+bias,passing:passing/7+bias,
+      def:def/15+bias+(blitz?1.8:0),ruck:ruck/8+bias,passing:passing/(7+8*.2)+bias,
       fouls:speed.fouls+(blitz?.07:0)+clamp((73-discipline/15)*.003,-.06,.08),
       level:(pack+run)/15+bias,plan,speed};
   }
@@ -220,7 +229,7 @@ const Match = (() => {
       const p=t.lineup[i];
       if(!playable(p))continue;
       if(p.id===t.kicker)return p;
-      const weight=p.skills?.kick??(p.rating+({FH:25,FB:14,SH:10,CE:6}[p.pos]||0));
+      const weight=p.skills?.kick??(p.rating+kickingRole(p));
       if(weight>best){chosen=p;best=weight;}
     }
     return chosen;
@@ -230,10 +239,10 @@ const Match = (() => {
     const bonus=type==='conversion'?0:type==='drop'?-.32:.04;
     const wind=m.weather==='Vent fort' ? .12:m.weather==='Pluie' ? .045:0;
     const pressure=m.minute>=65&&Math.abs(m.score[0]-m.score[1])<=3;
-    const precision=p.skills?.kick??p.rating,nerve=p.skills?.nerve??p.rating;
+    const precision=p.skills?.kick??p.rating,nerve=p.skills?.nerve??p.rating,role=kickingRole(p);
     return clamp(.735+(precision-75)*.007+(nerve-75)*(pressure?.004:.001)+
       bonus-wind-(100-p.energy)*.0011+(34-distance)*.012-
-      (p.pos==='FH'||p.pos==='FB'?0:p.pos==='SH'||p.pos==='CE' ? .03:.09),.12,.97);
+      (role>=14?0:role ? .03:.09),.12,.97);
   }
   function goal(m,s,minute,type,distance){
     const p=kicker(teamAt(m,s));
@@ -372,9 +381,10 @@ const Match = (() => {
     if(action<chance){
       const scorer=pick(m,team,pack?choices.power:wide?choices.wide:choices.normal);
       if(!scorer)return;
-      const finish=scorer.pos==='WG'||scorer.pos==='FB' ?
+      const spot=roles[team.lineup.indexOf(scorer)];
+      const finish=spot==='WG'||spot==='FB' ?
         [' gagne son duel dans le couloir et plonge en coin.',' conclut un décalage sur l’aile.',' aplatit derrière le dernier défenseur.']:
-        !backs.includes(scorer.pos) ?
+        !backs.includes(spot) ?
         [' s’arrache au ras du regroupement.',' enfonce le dernier rideau au contact.',' conclut une longue séquence des avants.']:
         [' traverse la défense sur un crochet.',' arrive lancé sur une passe après contact.',' profite d’un intervalle et file entre les poteaux.'];
       scorer.tries++;m.tries[s]++;st.metres[s]+=Math.floor(4+random(m)*24);
@@ -500,5 +510,5 @@ const Match = (() => {
     while(!m.done)step(m);
     return m;
   }
-  return {start,step,finish,sub,change,auto,decide};
+  return {start,step,finish,sub,change,auto,decide,positionCost};
 })();

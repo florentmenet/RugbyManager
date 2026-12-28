@@ -63,13 +63,17 @@ const MatchPlan=(()=>{
    for(const [side,t] of [m.home,m.away].entries()){
      if(!t.strategy?.changes&&!t.lineup.some(p=>p?.limit))continue;
      const rules=t.strategy?.changes||[];
-     for(const off of t.lineup.slice(0,15)){
+     for(const [slot,off] of t.lineup.slice(0,15).entries()){
        if(!off?.limit||off.warned||!ready(off)||off.minutes<off.limit)continue;
        off.warned=true;
        const rule=rules.find(r=>!r.done&&r.out===off.id);
        if(rule)rule.done=true;
-       const bench=t.lineup.slice(15).filter(ready);
-       const on=bench.find(p=>p.id===rule?.sub)||bench.find(p=>p.pos===off.pos)||bench[0];
+       // Le remplaçant doit couvrir le numéro occupé, même si le sortant
+       // dépannait déjà à un autre poste que son poste principal.
+       const reserved=p=>Number(rules.some(r=>!r.done&&r.sub===p.id));
+       const bench=t.lineup.slice(15).filter(ready).sort((a,b)=>
+         Match.positionCost(a,slot)-Match.positionCost(b,slot)||reserved(a)-reserved(b)||b.rating-a.rating);
+       const on=bench.find(p=>p.id===rule?.sub)||bench[0];
        if(propose(m,t,side,off,on,true,interactive))return;
      }
      for(const r of rules){
@@ -93,8 +97,10 @@ const MatchPlan=(()=>{
  function prompt(m){
    const a=m.suggestion,t=a.side===0?m.home:m.away;
    const [i,j]=indices(t,a.out,a.sub),out=t.lineup[i],on=t.lineup[j];
+   const cost=on&&Match.positionCost(on,i);
+   const fit=!on?'':cost?' · Hors poste (−'+cost+')':on.pos!==KIT[i]?' · Poste secondaire maîtrisé':'';
    return `<section class="lv-decision panel"><h2>${m.minute}′ · ${a.medical?'Limite de reprise atteinte':'Changement proposé'}</h2>
-    <p>${esc(out.name)} · ${out.minutes} min · Énergie ${Math.round(out.energy)} % ${on?' → '+esc(on.name):' · Aucun remplaçant disponible'}</p>
+    <p>${esc(out.name)} · ${out.minutes} min · Énergie ${Math.round(out.energy)} % ${on?' → '+esc(on.name)+fit:' · Aucun remplaçant disponible'}</p>
     <div class="row wrap">${on?btn('live-accept','Effectuer le changement','check','primary'):''}${btn('live-refuse',on?'Garder le joueur':'Continuer','play')}</div></section>`;
  }
  function medical(){
@@ -104,13 +110,22 @@ const MatchPlan=(()=>{
    ${list.map(p=>`<div class="row between wrap ph border"><b>${esc(p.name)}</b><span>${p.fitness} % · Semaine ${1+Business.day(s)-p.returnPlan.start}/3</span>
     ${field('Limite par match',sel('rp-'+p.id,limits,p.returnPlan.limit,'Durée pour '+p.name))}</div>`).join('')}</section>`;
  }
+ function candidates(out){
+   const pos=KIT[s.line.indexOf(out)],list=plans(s);
+   const fit=p=>p.pos===pos?0:Positions.canPlay(p,pos)?1:2;
+   const choices=s.line.slice(15).filter(id=>!list.some(r=>r.sub===id)).map(id=>s.players[id]);
+   choices.sort((a,b)=>fit(a)-fit(b)||b.rating-a.rating);
+   return Object.fromEntries(choices.map(p=>[p.id,(s.line.indexOf(p.id)+1)+' · '+p.name+' · '+
+     (fit(p)===2?'Hors poste':fit(p)===1?'Poste secondaire':POS[pos])]));
+ }
  function editor(){
-   const f=target(s),choices=(i,j)=>Object.fromEntries(s.line.slice(i,j).map((id,n)=>[id,(i+n+1)+' · '+s.players[id].name]));
-   const list=plans(s),off=s.line.find((id,i)=>i<15&&!list.some(r=>r.out===id)),on=s.line.slice(15).find(id=>s.players[id].pos===s.players[off]?.pos&&!list.some(r=>r.sub===id));
+   const f=target(s),list=plans(s);
+   const starters=s.line.slice(0,15).filter(id=>!list.some(r=>r.out===id));
+   const choices=Object.fromEntries(starters.map(id=>[id,(s.line.indexOf(id)+1)+' · '+s.players[id].name]));
    openModal('Coaching · Remplacements',!f?empty('Aucune rencontre prévue.') : `<div class="stack">
     <div><h2>${esc(vs(f).name)} · ${when(f.week)}</h2><p>En direct, vous validez chaque proposition. En simulation, l’adjoint applique les consignes. Un joueur absent des 23 sera ignoré.</p></div>
     ${list.map((r,i)=>`<div class="block row between wrap"><div><b>${r.minute}′ · ${esc(s.players[r.out]?.name)} → ${esc(s.players[r.sub]?.name)}</b><small>${esc(conditions[r.condition])}${!s.line.slice(0,15).includes(r.out)||!s.line.slice(15).includes(r.sub)?' · À revoir après modification du XV':''}</small></div>${btn('gp-remove','Retirer','x','',i)}</div>`).join('')}
-    ${list.length<8?`<div class="gridtwo">${field('Sortie',sel('gp-out',choices(0,15),off))}${field('Entrée',sel('gp-on',choices(15,23),on))}${field('Minute',sel('gp-minute',Object.fromEntries(Array.from({length:15},(_,i)=>[5*(i+1),5*(i+1)+' min'])),55))}${field('Déclenchement',sel('gp-when',conditions,'clock'))}</div>${btn('gp-add','Programmer','plus','primary')}`:''}
+    ${list.length<8?`<div class="gridtwo">${field('Sortie',sel('gp-out',choices,starters[0]))}${field('Entrée',sel('gp-on',candidates(starters[0])))}${field('Minute',sel('gp-minute',Object.fromEntries(Array.from({length:15},(_,i)=>[5*(i+1),5*(i+1)+' min'])),55))}${field('Déclenchement',sel('gp-when',conditions,'clock'))}</div>${btn('gp-add','Programmer','plus','primary')}`:''}
     ${medical()}${btn('close','Terminé','check')}</div>`,true);
  }
  function action(act,d){
@@ -122,6 +137,7 @@ const MatchPlan=(()=>{
    return true;
  }
  function change(el){
+   if(el.id==='gp-out'){$('#gp-on').innerHTML=opt(candidates(el.value));return true}
    if(!el.id.startsWith('rp-'))return false;
    const p=s.players[el.id.slice(3)];
    if(p?.returnPlan&&Object.hasOwn(limits,el.value)){p.returnPlan.limit=Number(el.value);save();toast('Temps de jeu mis à jour.')}
