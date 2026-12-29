@@ -258,12 +258,15 @@ const Relations=(()=>{
   function prepare(s,type){
     const f=Sim.next(s);
     if(!f||!Object.hasOwn(speeches,type)||s.live)return 'Aucun match à préparer.';
-    f.talk={id:s.id,type};return '';
+    if(s.duo)(f.talks??={})[s.id]={id:s.id,type};
+    else f.talk={id:s.id,type};
+    return '';
   }
   function brief(){
     const f=Sim.next(s);
     if(!f)return '';
-    const choice=f.talk?.id===s.id?f.talk.type:'normal';
+    const talk=f.talks?.[s.id]||f.talk;
+    const choice=talk?.id===s.id?talk.type:'normal';
     const list=Sim.squad(s).filter(p=>p.discussion?.by===s.id&&p.discussion.goal);
     return `<section class="panel pad rl-team"><div class="row wrap between">
       <div><small>Vestiaire · ${esc(vs(f).short)} · ${when(f.week)}</small><h2>Causerie d’avant-match</h2></div>
@@ -272,7 +275,8 @@ const Relations=(()=>{
       ${list.map(p=>`<button class="rl-choice" data-act="rel-talk" data-id="${p.id}"><span><b>${esc(p.name)} · ${goals[p.discussion.goal.type]}</b><small>${progress(p.discussion.goal)}${p.injury?' · Blessé, engagement suspendu':''}</small></span>${icon('chevron-right')}</button>`).join('')}</section>`;
   }
   function inspire(s,f,m){
-    const type=f.talk?.type,id=f.talk?.id;
+    const talk=f.talks?.[s.id]||f.talk;
+    const type=talk?.type,id=talk?.id;
     if(!Object.hasOwn(speeches,type)||type==='normal'||![s.id,s.alt?.id].includes(id))return m;
     const i=Number(f.away===id),v=i?m.away:m.home,other=s.teams[i?f.home:f.away];
     const last=Sim.fixtures(s,id).filter(g=>g.score).at(-1);

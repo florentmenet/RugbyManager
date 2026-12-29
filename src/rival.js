@@ -205,16 +205,23 @@ const Rival=(()=>{
     t.messages=(t.messages||0)+1;
     return (reason||'Le staff revient au plan initial.')+' '+PLANS[tactic]+' · intensité '+INTENSITY[intensity].toLowerCase()+'.';
   }
+  function study(s,f=Sim.next(s)){
+    if(!f)return null;
+    const enemy=f.home===s.id?f.away:f.home,t=s.teams[enemy];
+    if(!t)return null;
+    const pool=t.temporary?Sim.all(s).filter(p=>p.eligible&&['ENG','IRL','WAL','SCO'].includes(p.nat)):Sim.pool(s,t);
+    const game=plan(s,enemy,{[enemy]:pool,[s.id]:Sim.squad(s)},s.id,f);
+    if(!game)return null;
+    return {...game,enemy,my:chart(s.line.slice(0,15).map(k=>s.players[k]))};
+  }
   function view(){
     const f=Sim.next(s);
     if(!f)return '';
     const enemy=f.home===s.id?f.away:f.home,t=s.teams[enemy];
     if(!t)return '';
-    const pool=t.temporary?Sim.all(s).filter(p=>p.eligible&&['ENG','IRL','WAL','SCO'].includes(p.nat)):Sim.pool(s,t);
-    const by={[enemy]:pool,[s.id]:Sim.squad(s)},game=plan(s,enemy,by,s.id,f);
+    const game=study(s,f);
     if(!game)return '';
-    const {tactic,strategy,metrics,context}=game;
-    const my=chart(s.line.slice(0,15).map(k=>s.players[k]));
+    const {tactic,strategy,metrics,context,my}=game;
     const lines=Object.entries(names).map(([k,name])=>{
       const a=Math.round(my[k]),b=Math.round(metrics[k]);
       return `<div class="rv-line"><i><em style="width:${a}%"></em></i><strong>${a}</strong><span>${name}</span><strong>${b}</strong><i><em style="width:${b}%"></em></i></div>`;
@@ -231,5 +238,5 @@ const Rival=(()=>{
       </div>
     </section>`;
   }
-  return {plan,adapt,view};
+  return {plan,adapt,view,study,response,names};
 })();

@@ -1,0 +1,21 @@
+.bf-tools{background:linear-gradient(115deg,#273452,#282043)}
+.bf-tools .field{min-width:min(100%,235px)}
+.bf-tools .tabs{flex-wrap:wrap}
+.bf-match{margin:18px 0;gap:12px;padding:12px 16px;border:1px solid #90fce935;border-radius:12px;background:#77ead707}
+.bf-match b{display:block;font-size:17px}
+.bf-match .pill{margin-left:auto}
+.bf-line{border-top:1px solid #b1a3e62e;padding:14px 0 0}
+.bf-line b{color:var(--mint)}
+.duo-config{border:1px solid #8cebc634;padding:14px 18px;border-radius:15px}
+.duo-config .row{margin:16px 0}
+.duo-bar{margin:0 0 16px;background:linear-gradient(112deg,#302753,#1c424b);gap:10px}
+.duo-bar small,.duo-wall small{display:block;margin-top:4px}
+.duo-wall{display:grid;place-items:center;min-height:100vh;text-align:center;background:radial-gradient(ellipse at top,#393362,#14122c 67%)}
+.duo-wall section{width:min(90vw,540px);padding:40px 32px}
+.duo-wall small{margin:14px 0}
+.duo-wall .btn{margin-top:16px}
+
+.bf-comparison{padding:0 6px 12px}
+.bf-match .form{margin-left:auto}
+.bf-match .form+.pill{margin-left:0}
+.bf-tools .tabs{max-width:100%}

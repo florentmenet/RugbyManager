@@ -2,7 +2,7 @@
    et le minuteur restent locaux à cet écran. Une partie chargée reprend en pause. */
 const Live = (() => {
   'use strict';
-  let timer = null, current = null, speed = 1, selected = -1, statsOpen = false, highlights = false;
+  let timer = null, current = null, speed = 1, selected = -1, statsOpen = false, highlights = false, ladder = false;
   const side = m => Number(m.away.id === s.id);
   const own = m => side(m) ? m.away : m.home;
   const opponent = m => side(m) ? m.home : m.away;
@@ -13,7 +13,7 @@ const Live = (() => {
   const shortName = p => p.name.trim().replace(/^\S+\s+/, '');
   const matchRoles = p => Positions.label({...p,secondary:p.secondary||[]});
   const shirt = (c, fallback) => /^#[0-9a-f]{6}$/i.test(c) ? c : fallback;
-  const eventLabels = {speech:'Causerie',tactic:'Consignes adverses',
+  const eventLabels = {speech:'Causerie',tactic:'Consignes adverses',fifty:'Recherche du 50:22',combo:'Combinaison',cover:'Couverture',farewell:'Passage du brassard',
     try:'Essai', conversion:'Transformation', drop:'Drop', penalty:'Pénalité', miss:'Échec au pied',
     sub:'Changement', yellow:'Carton jaune', red:'Carton rouge', return:'Retour en jeu',
     tackle:'Récupération', break:'Percée', scrum:'Mêlée', lineout:'Touche', extra:'Prolongation', shootout:'Tirs au but', tap:'Pénalité rapide'
@@ -67,7 +67,9 @@ const Live = (() => {
   function controls(m){
     if(m.suggestion)return MatchPlan.prompt(m);
     if(m.decision){
-      const {distance,kicker,chances,recommend}=m.decision;
+      const {distance,kicker,chances}=m.decision;
+      const target=Direct.standings(s,m)?.need;
+      const recommend=target>3?['touch','scrum','tap'].sort((a,b)=>chances[b]-chances[a])[0]:target===3?'posts':m.decision.recommend;
       const choices={posts:'Tenter les trois points',touch:'Chercher la touche',scrum:'Demander la mêlée',tap:'Jouer à la main'};
       return `<section class="lv-decision panel" role="group" aria-label="Décision sur pénalité">
         <div class="row between wrap"><h2>${m.minute}′ · Pénalité à ${distance} mètres</h2>
@@ -90,12 +92,13 @@ const Live = (() => {
         <button class="btn" data-act="live-speed" title="Changer la vitesse de lecture">×${speed}</button>
       </div>
       <span class="lv-tip">${m.minute===40&&!playing?'Ajustez vos consignes avant la reprise.':m.minute<40?'Pause automatique à la mi-temps.':m.minute>=80?'Deux périodes de dix minutes.':'Vous pouvez intervenir à tout moment.'}</span>
-      <button class="btn" data-act="live-finish" title="Confier les changements restants à votre adjoint et terminer le match">${icon('skip-forward',16)} Simuler la fin</button>
+      <div class="row wrap"><button class="btn" data-act="live-watch">${icon('sliders-horizontal',16)} Direct à la carte</button>
+      <button class="btn" data-act="live-finish" title="Confier les changements restants à votre adjoint et terminer le match">${icon('skip-forward',16)} Simuler la fin</button></div>
     </div>`;
   }
   function log(m, archive){
     const clubs=teams(m);
-    const entries = m.events.filter(e=>archive || !highlights || e.points || ['yellow','red','extra','shootout','tactic','speech'].includes(e.type)).reverse();
+    const entries = m.events.filter(e=>archive || !highlights || e.points || ['yellow','red','extra','shootout','tactic','speech','fifty','combo','return','cover','farewell'].includes(e.type)).reverse();
     const rows = entries.map(e => {
       const t=clubs[e.side], neutral=e.type==='extra';
       const tag=e.type==='red'?'lv-red':e.type==='yellow'?'lv-yellow':e.points?'lv-good':'';
@@ -183,6 +186,7 @@ const Live = (() => {
       ['Plaquages','tackles'], ['Ballons récupérés','turnovers'], ['Mêlées gagnées','scrumsWon','','scrums'],
       ['Touches gagnées','lineoutsWon','','lineouts'], ['Cartons jaunes','yellow'], ['Cartons rouges','red']
     ];
+    if(st.fifty)lines.splice(-2,0,['50:22 réussis','fiftyWon','','fifty']);
     if(!m.done)lines.splice(-2,0,['Pénalités concédées','penalties']);
     return `<div class="lv-stats">
       <div class="lv-stat-teams"><span>${badge(clubs[0],23)} ${esc(clubs[0].abbr)}</span><span>${esc(clubs[1].abbr)} ${badge(clubs[1],23)}</span></div>
@@ -277,6 +281,7 @@ const Live = (() => {
         <div class="lv-mini">Plan de jeu</div>
         <div class="lv-plans">${Object.entries(PLANS).map(([v,name])=>`<button class="lv-chip ${v===t.tactic?'lv-active':''}" data-act="live-plan" data-v="${v}" aria-pressed="${v===t.tactic}">${name}</button>`).join('')}</div>
         <p>${hints[t.tactic]}</p>
+        ${Direct.tactics(t)}
         <div class="lv-mini">Intensité</div>
         <div class="lv-intensity">${Object.entries(INTENSITY).map(([v,name])=>`<button class="lv-chip ${v===t.intensity?'lv-active':''}" data-act="live-intensity" data-v="${v}" aria-pressed="${v===t.intensity}">${name}</button>`).join('')}</div>
         <p>${advice}</p>
@@ -294,11 +299,14 @@ const Live = (() => {
   }
   function view(m,isArchive=false){
     if(!isArchive && current!==m){
-      stop(); current=m; selected=-1; statsOpen=false; highlights=false;
+      stop(); current=m; selected=-1; statsOpen=false; highlights=false;ladder=false;
     }
     return `<div class="lv-root ${isArchive?'lv-archive':''}">
       ${header(m,isArchive)}
+      ${isArchive?'':Direct.multiplex(m,ladder)}
+      ${!isArchive&&!m.done&&m.pauseReason?`<div class="dr-stop" role="status">${icon('bell',16)} ${esc(m.pauseReason)}</div>`:''}
       ${isArchive?'':controls(m)}
+      ${isArchive||m.done||m.suggestion||m.decision?'':Direct.coverPanel(own(m))}
       <div class="lv-grid ${m.done?'lv-done':''}">${log(m,isArchive)}${center(m)}${m.done?'':tactics(m)}</div>
     </div>`;
   }
@@ -309,8 +317,11 @@ const Live = (() => {
     if(options)options.scrollTop=scroll;
   }
   function step(m){
+    const before=m.minute,idx=m.events.length;
     Match.step(m,true);
-    if(m.done||m.decision||m.suggestion||[40,80,90].includes(m.minute))stop();
+    const changed=Direct.update(s,m,before);
+    const card=m.events.slice(idx).some(e=>e.side===side(m)&&e.type==='yellow');
+    if(m.done||m.decision||m.suggestion||card||changed||[40,80,90].includes(m.minute))stop();
     save();draw();
     if(m.decision||m.suggestion)document.querySelector('.lv-decision')?.scrollIntoView({block:'nearest'});
   }
@@ -329,6 +340,7 @@ const Live = (() => {
       stop();current=null;Sim.tick(s);save();go('home');return true;
     }
     if(act==='live-filter'){highlights=!highlights;draw();return true;}
+    if(act==='live-table'){ladder=!ladder;draw();return true}
     if(m.done)return true;
     const t=own(m), i=Number(d.i);
     if(m.suggestion&&act!=='live-finish'){
@@ -348,6 +360,15 @@ const Live = (() => {
     }
     if(['live-step','live-play','live-finish'].includes(act))selected=-1;
     switch(act){
+      case 'live-watch':stop();selected=-1;draw();Direct.watchMenu(m);return true;
+      case 'live-forward':stop();Direct.forward(m);save();draw();return true;
+      case 'live-fifty':t.strategy??={};t.strategy.fifty=!t.strategy.fifty;save();break;
+      case 'live-call':
+        if(i===0||t.strategy?.calls?.some(c=>c.id===i)){t.strategy.call=i;save()}
+        break;
+      case 'live-cover':
+        if(Direct.cover(t,d.v))save();
+        break;
       case 'live-step':stop();step(m);return true;
       case 'live-play':if(timer===null)play(m);else stop();break;
       case 'live-speed':speed=speed===4?1:speed*2;if(timer!==null)play(m);break;

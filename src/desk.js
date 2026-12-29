@@ -21,9 +21,11 @@ const Desk=(()=>{
    }
    game.strict=v.strict;game.dismiss=v.dismiss;game.coach.age=v.age;game.coach.nat=v.nat;
    if(game.strict&&!Sim.team(game).national){delete game.finance;Finance.init(game)}
+   if(v.partner)Duo.enable(game,v.partner.id,v.partner.manager);
    return game;
  }
  function dual(){
+   if(s.duo)return Duo.bar();
    if(!s.alt)return '';
    const f=Sim.next(s),other=Sim.fixtures(s,s.alt.id).find(x=>!x.score);
    return `<div class="row wrap between panel pad roleswitch"><div><b>Double mandat · ${esc(team().short)}</b><small>${other?esc(club(s.alt.id).short)+' · '+when(other.week)+' · '+esc(other.stage):'Autre calendrier terminé'}${other&&f?.week===other.week?' · L’adjoint gère la rencontre de l’équipe inactive.':''}</small></div>${btn('office-swap','Passer à '+esc(club(s.alt.id).short),'arrow-left-right','primary')}</div>`;
@@ -33,7 +35,7 @@ const Desk=(()=>{
    return `<div class="stack"><section class="panel pad"><div class="row identity">${badge(t,57)}<div><h2>${esc(s.manager)} · ${c.age} ans</h2><p>${COUNTRY[c.nat]} · ${esc(t.name)} · Réputation du club ${stars(Math.round(Business.rep(t)))}</p></div></div>
     <div class="cells">${cell('Votre réputation',c.rep.toFixed(1)+' / 5')}${cell('Matchs',c.games)}${cell('Victoires',Math.round(100*c.wins/Math.max(1,c.games))+' %')}${cell('Titres',c.titles.length)}</div>
     <p>${c.fired?'Contrat rompu. Acceptez une offre avant de reprendre la saison.':'Objectif · top '+c.target+' sur '+l.teams.length+' en '+LEAGUES[l.id]+'. Licenciement '+(s.dismiss?'activé':'désactivé')+'.'}</p>
-    ${bar(20*c.rep)}<p>Les propositions dépendent du bilan après au moins cinq rencontres de championnat. En club, atteignez l’objectif ou gagnez au moins 55 % des matchs pour attirer une sélection.</p>
+    ${bar(20*c.rep)}<p>${s.duo?'En carrière à deux, chaque manager conserve son club toute la partie.':'Les propositions dépendent du bilan après au moins cinq rencontres de championnat. En club, atteignez l’objectif ou gagnez au moins 55 % des matchs pour attirer une sélection.'}</p>
     ${s.alt?btn('office-leave','Quitter la sélection','x'):''}</section>
     <section class="panel">${headline('Offres de poste',tag(c.offers.length+' en attente'))}
     ${c.offers.map(o=>`<div class="ph border"><div class="row">${badge(club(o.id),43)}<div><b>${esc(club(o.id).name)}</b><small>${club(o.id).national?'Sélection · cumul possible':'Club · changement immédiat'} · ${cash(o.budget)} · Top ${o.target}</small></div></div>
@@ -52,7 +54,7 @@ const Desk=(()=>{
    return `<div class="stack"><section class="panel pad"><div class="row">${badge(team(),50)}<h2>${esc(team().name)} · ${b.titles.length} trophée(s)</h2></div>
     <p>Plus grande victoire · ${esc(b.win?.label||'—')}<br>Plus grande défaite · ${esc(b.loss?.label||'—')}<br>Transfert record · ${esc(b.transfer||'—')}</p><p>Formés au club et internationaux · ${esc(b.graduates.join(', ')||'—')}</p>
     <p>Maillots d’honneur · ${esc(b.honors.join(' · ')||'—')}</p>${b.legends.length?`<div class="row wrap">${sel('honor',Object.fromEntries(b.legends.map((n,i)=>[i,n])),0)}${btn('office-honor','Honorer une légende','medal')}</div>`:''}</section>
-    <div class="gridtwo">${record(1,'Apparitions')+record(2,'Essais')+record(3,'Points')}<section class="panel">${headline('Titres')}${b.titles.map(q=>`<div class="ph border">${season(q.year)} · ${esc(q.name)}</div>`).join('')}</section></div>
+    ${Heritage.museum()}<div class="gridtwo">${record(1,'Apparitions')+record(2,'Essais')+record(3,'Points')}<section class="panel">${headline('Titres')}${b.titles.map(q=>`<div class="ph border">${season(q.year)} · ${esc(q.name)}</div>`).join('')}</section></div>
     <section class="panel">${headline('Distinctions mondiales et XV types')}${s.awards.map(a=>`<details class="border pad"><summary>${season(a.year)} · ${esc(a.best)}</summary><p>Meilleur espoir · ${esc(a.youth)}</p><details><summary>XV mondial</summary>${xv(a.xv)}</details>${Object.entries(a.leagues).map(([id,k])=>`<details class="block"><summary>${LEAGUES[id]} · ${esc(k.best)}</summary><p>Meilleur réalisateur · ${esc(k.points)}<br>Meilleur marqueur · ${esc(k.tries)}<br>Entraîneur · ${esc(k.coach)}</p>${xv(k.xv)}</details>`).join('')}</details>`).join('')||empty('Les récompenses seront attribuées à l’intersaison.')}</section></div>`;
  }
  function veterans(){

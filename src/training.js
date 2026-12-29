@@ -317,6 +317,7 @@ const Training=(()=>{
    const rows=list.map(p=>`<button class="trainingline" data-act="player" data-id="${p.id}"><b>${esc(p.name)}</b><span>${Development.active(p)?.name||programs[p.training]}</span>${rating(p.rating)}<span class="positive">+${p.rating-p.initial}</span><span>${p.injury?'Blessé':p.rating===100?'Sommet atteint':p.rating>=p.pot||p.age>=34?Generations.signal(s,p)?'Sous observation':'Stabilisé':Math.floor(100*p.growth)+' %'}${bar(p.growth*100)}</span><b class="pot">${potText(p)} POT</b></button>`).join('');
    return `<div class="stack tr-page">
      ${training()}
+     ${Direct.workshop()}
      <div class="row between wrap"><h2>Ateliers de la semaine</h2>${more('lineup','Composition')}</div>
      ${s.week<=52?`<div class="tr-workshops">${links()}${oppositionCard()}${scenarioCard()}</div>`:'<p>Les ateliers reprendront en juillet.</p>'}
      <div class="gridtwo"><section class="panel pad"><h2>Programme de fond</h2><p>La séance s’ajoute à ce programme chaque semaine jusqu’à sa désactivation. La fatigue affichée réduit la récupération de fin de semaine. Les exercices techniques améliorent les aptitudes ciblées de 1 à 3 points en match.</p>${field('Priorité collective',sel('training',TRAIN,s.training))}</section>

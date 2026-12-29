@@ -144,7 +144,9 @@ const Coaching=(()=>{
         departed.push(c.name);delete team.staff[role];
       }
       team.accrued=0;
-      if(id===world.id&&departed.length)Sim.notify(world,'Staff technique','Postes à pourvoir','Fin de contrat pour '+departed.join(', ')+'. Vous pouvez engager un spécialiste ou proposer un poste à un ancien joueur.','staff');
+      Duo.each(world,()=>{
+        if(id===world.id&&departed.length)Sim.notify(world,'Staff technique','Postes à pourvoir','Fin de contrat pour '+departed.join(', ')+'. Vous pouvez engager un spécialiste ou proposer un poste à un ancien joueur.','staff');
+      });
     }
   }
 

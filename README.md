@@ -1,4 +1,4 @@
-# Rugby Manager · Version 3.1
+# Rugby Manager · Version 3.2
 
 Dirige un club ou une sélection de rugby à XV, construis ton effectif et dispute autant de saisons que tu veux. Tu peux aussi cumuler les deux fonctions en cours de carrière.
 
@@ -9,6 +9,46 @@ Ouvre `RugbyManager.html` dans un navigateur récent. Il contient les effectifs,
 ![L’accueil du Stade Toulousain avant la réception de Bordeaux Bègles](docs/tableau-de-bord.png)
 
 [Équipe](docs/equipe.png) · [Composition](docs/composition.png) · [Entraînement](docs/entrainement.png) · [Profils remarqués](docs/generations.png)
+
+## Nouveautés de la version 3.2
+
+### Les messages du staff
+
+Dans **Messages**, le staff analyse par défaut deux matchs sur trois et couvre aussi les derbys, les matchs à élimination directe et la dernière journée. Tu peux choisir un match sur trois avec les mêmes priorités, ou chaque rencontre. **Demander le rapport** permet de préparer une affiche qui n’a pas fait l’objet d’un envoi automatique.
+
+Le rapport compare deux secteurs de ton XV avec le XV probable adverse, résume les derniers matchs et propose un plan de jeu. Ouvre **Comparer les XV** pour examiner les six secteurs. **Adopter** modifie le plan offensif. Tant que la rencontre est à venir, rouvrir le rapport actualise les projections. Les rapports archivés restent consultables sans pouvoir modifier les consignes. Avec **Continuer**, un rapport encore non lu s’ouvre avant le coup d’envoi. Les simulations rapides suivent tes consignes sans cette pause.
+
+![Rapport du staff avant le déplacement à Dax](docs/rapport-adverse.png)
+
+Le filtre **Conseils** regroupe les messages de l’adjoint. Ils concernent notamment la fraîcheur des titulaires, les postes peu couverts, les pertes en touche ou en mêlée, les contrats et les dossiers de jeunes. Quand l’adjoint propose un remplaçant, **Comparer les deux joueurs** ouvre le duel pour le maillot. Les scores restent dans **Compétitions → Résultats**.
+
+### Du carnet de touches à la dernière journée
+
+- Dans **Équipe → Tactiques** ou **Entraînement**, enregistre jusqu’à cinq combinaisons avec un sauteur, un leurre, un finisseur et une sortie. Répète une annonce par semaine. Les adversaires finissent par reconnaître les lancements les plus utilisés.
+- Active **Chercher le 50:22** pour tenter une touche indirecte dans les 22 adverses en conservant le lancer. Le fond du terrain s’adapte, ce qui peut libérer des espaces.
+- Après un carton jaune, choisis comment défendre à quatorze. Si le 9 ou le 10 sort, tu peux confier la distribution à l’arrière. La couverture prend fin au retour du joueur.
+- **Direct à la carte** délègue le jeu jusqu’à l’un de tes critères, par exemple une pénalité décisive, une infériorité numérique ou sept points d’écart au maximum à partir de la 65ᵉ.
+- Lance la dernière journée de championnat en direct pour suivre le **multiplex**. Le classement provisoire intègre les autres stades et les bonus. L’adjoint signale les changements d’enjeu et les points qui pourraient suffire à scores inchangés ailleurs.
+
+### Le parcours des jeunes
+
+- Dans **Recrutement → Détection**, réserve un ou deux recruteurs pour le **Mondial U20** à huit nations. Chacun doit être libre en semaine 44. Une mission coûte 40 k€ et dure trois semaines. Après les poules, examine les actions repérées et choisis toi-même qui inviter au centre.
+- Dans **Centre de formation**, associe un cadre à un jeune pour transmettre un geste. Il faut quatre semaines de travail commun et deux mises en pratique en match. Une transmission réussie par saison donne deux points sur l’aptitude concernée, plafonnée à 99.
+- Dans **Espoirs**, prépare le XV et change de plan à la mi-temps. Le bilan permet de comparer le jeu au pied et les décisions. Les renforts locaux complètent les places vacantes.
+- **Voir les promotions** donne des nouvelles des jeunes formés chez toi, y compris ceux qui sont partis. Le suivi commence avec les informations disponibles à l’ouverture de la carrière.
+
+### Le marché et la mémoire du club
+
+- Dans **Transferts → Préparer juillet**, compare la masse salariale selon la division visée. Dès janvier, un joueur en fin de contrat peut s’engager sans indemnité pour juillet. La division et la marge salariale doivent correspondre à l’accord à la rentrée.
+- Si un joueur est indisponible au moins huit semaines, tu peux signer un **joker médical** libre à son poste. Il compte dans le plafond. Décide de le garder ou de le libérer à la reprise du titulaire.
+- Les éliminations, les matchs serrés et les transferts tendus alimentent les **rivalités**. Prends la parole avant les retrouvailles dans **Composition**. Le **Musée** conserve les épisodes marquants.
+- Pour la dernière réception de la saison régulière, organise dans **Composition** les adieux d’un futur retraité. Tu peux lui confier le brassard au départ, prévoir sa sortie ou le faire entrer à la 60ᵉ minute.
+
+### Deux managers sur le même ordinateur
+
+Dans **Plus → Nouvelle carrière**, déplie **Jouer à deux sur cet ordinateur**, active le mode, indique le second manager et son club, puis choisis un autre club pour le premier. Chaque manager conserve son équipe au fil des saisons. Les licenciements et les mandats nationaux sont désactivés dans cette partie. Le réglage des contraintes salariales et JIFF est commun.
+
+Prépare ta feuille et valide ton tour. Un écran de transition masque ton bureau quand tu passes la main. Les deux managers ont chacun leur boîte de réception, leurs favoris, leur recrutement et leurs finances. Ils partagent une sauvegarde locale. Lors d’un face-à-face, les deux XV sont révélés après la deuxième validation. Les matchs se jouent en simulation avec les consignes enregistrées. Les clubs ne peuvent pas se prendre directement des joueurs sous contrat.
 
 ## Choisir un profil technique
 
@@ -124,8 +164,10 @@ Le plafond salarial gagne chaque saison une marge égale à **6 % du plafond de 
 **Tu viens de perdre la finale de Pro D2 dans la version 1 ?** Exporte ta sauvegarde avant de passer à la saison suivante. La version 2 rétablit le barrage manquant si la carrière est encore dans la saison de la finale. Elle ne modifie pas les saisons déjà archivées.
 
 1. Dans l’ancien jeu, clique sur la disquette puis sur **Exporter la carrière (.json)**. Garde ce fichier comme copie de secours.
-2. Ouvre la version 3.0, clique sur la disquette puis sur **Importer une carrière**. Choisis ton fichier et vérifie le club et la saison avant de confirmer.
+2. Ouvre la version 3.2, clique sur la disquette puis sur **Importer une carrière**. Choisis ton fichier et vérifie le club et la saison avant de confirmer.
 3. Consulte **Calendrier** pour retrouver ton prochain match. La saison importée conserve son calendrier, avec le barrage éventuel. Les nouvelles divisions et coupes arrivent au changement de saison.
+
+Une sauvegarde **3.1** reste jouable en solo. Les rapports et les archives de rivalité commencent à la reprise. Le mode à deux nécessite une nouvelle carrière.
 
 **Pour les sauvegardes 2.x**, les contrats signés, la trésorerie et les transactions passées sont conservés. Les offres de transfert en cours sont réévaluées. Les options d’achat déjà signées restent au prix convenu et peuvent être levées avec la trésorerie disponible, sous réserve de marge salariale. Les nouvelles charges de fonctionnement sont introduites sur trois saisons.
 

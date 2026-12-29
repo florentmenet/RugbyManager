@@ -2,6 +2,9 @@
 const Business=(()=>{
  const roles={rotation:'Rotation',starter:'Titulaire',captain:'Capitaine'};
  const day=s=>s.year*52+s.week-1;
+ // Les deux clubs humains sont exclus des décisions automatiques du marché.
+ const managed=(s,id)=>!!id&&(id===Office.host(s)||!!s.duo&&Duo.managed(s,id));
+ const blocked=(s,p)=>Math.max(0,((s.duo?p.suspended?.[s.id]:p.blocked===s.id?p.until:0)||0)-day(s));
  const lower=t=>t.league==='PROD2'?1:t.league==='NAT'?2:t.league.startsWith('NAT2')?3:0;
  const rep=t=>t.rep??clamp((t.power-55)/6.7,1,5);
  function limit(t,p,loan=false){
@@ -21,9 +24,12 @@ const Business=(()=>{
      home:!renew&&p.age>=34&&!p.estimatedNat&&p.nat!==t.nat&&n%6===0&&Object.values(s.teams).some(q=>!q.national&&q.nat===p.nat)};
  }
  function unavailable(s,p,loan=false){
+   if(p.precontract)return 'Un précontrat est signé pour juillet.';
+   if(p.joker)return 'Ce joueur est engagé comme joker médical.';
+   if(p.club!==s.id&&managed(s,p.club))return 'Ce joueur appartient au club de l’autre manager.';
    if(p.loan)return 'Ce joueur est déjà prêté.';
    if(p.club===s.id)return '';
-   if(p.blocked===s.id&&p.until>day(s))return 'L’agent a interrompu les discussions pour '+(p.until-day(s))+' semaines.';
+   if(blocked(s,p))return 'L’agent a interrompu les discussions pour '+blocked(s,p)+' semaines.';
    if(!interest(Sim.team(s),p,loan))return 'Projet sportif refusé. Ce joueur vise un championnat ou un club plus réputé.';
    if(loan)return '';
    const req=needs(s,p);
@@ -73,7 +79,7 @@ const Business=(()=>{
    return Math.max(Math.ceil(base*.9),Math.ceil(expected-surplus*credit/Math.max(1,years)));
  }
  function negotiation(s,p){
-   const n=p.neg;
+   const n=s.duo?p.neg?.duo?.[s.id]:p.neg;
    return n&&n.club===s.id&&n.source===p.club&&n.year===s.year&&n.end>day(s)?n:null;
  }
  function seller(s,p){
@@ -107,7 +113,7 @@ const Business=(()=>{
     const keep=renew?p.promise:null;
     p.promise={role:c.role||keep?.role||'rotation',clause:!!(c.clause??keep?.clause),rise:!!(c.rise??keep?.rise),start:day(s),games:p.season.minutes};
     p.morale=80;p.bids=0;p.exit=false;p.worry=false;
-    delete p.neg;delete p.blocked;delete p.until;
+    delete p.neg;delete p.blocked;delete p.until;delete p.suspended;
     s.deals=s.deals.filter(d=>d.id!==p.id);
  }
  function bid(s,p,amount,pay,years,terms={}){
@@ -127,7 +133,10 @@ const Business=(()=>{
    if(prev&&JSON.stringify(prev.sent)===JSON.stringify(offer))return 'Offre inchangée. La contre-proposition reste valable.';
    const round=(prev?.round||0)+1;
    if(!renew&&round>=3){
-     delete p.neg;p.blocked=s.id;p.until=day(s)+6;
+     if(s.duo){
+       if(p.neg?.duo)delete p.neg.duo[s.id];
+       (p.suspended??={})[s.id]=day(s)+6;
+     }else{delete p.neg;p.blocked=s.id;p.until=day(s)+6}
      return 'L’agent interrompt les discussions pour six semaines.';
    }
    const req=needs(s,p),pref=profile(s,p),issues=[],counter={...offer};
@@ -152,7 +161,11 @@ const Business=(()=>{
      issues.push('Le joueur demande de revoir sa rémunération.');
    }
    counter.pay=Math.max(pay,salaryFloor(s,p,counter.years,counter));
-   p.neg={club:s.id,source:p.club,year:s.year,sent:offer,counter,issues,round,end:day(s)+4};
+   const next={club:s.id,source:p.club,year:s.year,sent:offer,counter,issues,round,end:day(s)+4};
+   if(s.duo){
+     p.neg??={};
+     (p.neg.duo??={})[s.id]=next;
+   }else p.neg=next;
    return issues.join(' ');
  }
  // Une contre-proposition du vendeur par offre reçue. Le budget réel du club
@@ -206,7 +219,8 @@ const Business=(()=>{
  // de créer une plus-value en boucle sans jamais payer un mois de salaire.
  const saleDelay=(s,p)=>p.lastMove==null?0:Math.max(0,13-(day(s)-p.lastMove));
  function send(s,p,t,fee,voluntary){
-   if(!t||!p||p.loan||!p.club||p.club===t.id||!interest(t,p))return 'Transfert impossible.';
+   if(!t||!p||p.loan||p.joker||p.precontract||!p.club||p.club===t.id||!interest(t,p))return 'Transfert impossible.';
+   if(managed(s,p.club)&&(!voluntary||p.club!==s.id))return 'Ce transfert nécessite l’accord du manager.';
    if(!Economy.canBuy(s,t,p,fee))return 'Le club acheteur ne peut plus financer cette offre.';
    if(p.club===s.id){
      if(saleDelay(s,p))return 'Transfert récent. Ce joueur doit rester au club pendant 13 semaines.';
@@ -228,14 +242,14 @@ const Business=(()=>{
    for(const d of s.deals.filter(d=>d.end<=now&&d.type==='race')){
      const p=s.players[d.id];if(p?.club===d.from)send(s,p,s.teams[d.to],d.fee,false);
    }
-   s.deals=s.deals.filter(d=>d.end>now&&s.players[d.id]?.club===d.from);
+   s.deals=s.deals.filter(d=>d.end>now&&s.players[d.id]?.club===d.from&&!s.players[d.id]?.precontract&&!s.players[d.id]?.joker);
    if(s.week%5||s.week>=50)return;
-   const roster=Sim.squad(s),available=roster.filter(p=>!p.loan&&!saleDelay(s,p)&&!s.deals.some(d=>d.id===p.id)&&p.age+1<p.retire);
-   const clubs=Object.values(s.teams).filter(t=>!t.national&&t.id!==s.id);
+   const roster=Sim.squad(s),available=roster.filter(p=>!p.loan&&!p.joker&&!p.precontract&&!saleDelay(s,p)&&!s.deals.some(d=>d.id===p.id)&&p.age+1<p.retire);
+   const clubs=Object.values(s.teams).filter(t=>!t.national&&!managed(s,t.id));
    const all=Sim.all(s),lists={};
    for(const p of all)if(p.club)(lists[p.club]??=[]).push(p);
    const target=available.find(p=>p.exit)||Sim.pick(s,available.filter(p=>p.contract===1))||Sim.pick(s,available);
-   const watched=Sim.pick(s,all.filter(p=>p.club&&p.club!==s.id&&!p.loan&&(s.watch.includes(p.id)||s.reports[p.id])&&!s.deals.some(d=>d.id===p.id)));
+   const watched=Sim.pick(s,all.filter(p=>p.club&&!managed(s,p.club)&&!p.loan&&!p.joker&&!p.precontract&&(s.watch.includes(p.id)||s.reports[p.id])&&!s.deals.some(d=>d.id===p.id)));
    for(const p of [target,watched]){
      if(!p)continue;
      const type=p===target?'bid':'race',fee=Math.ceil(Sim.cost(p)*(type==='race'?1.1:Sim.int(s,83,120)/100));
@@ -256,5 +270,5 @@ const Business=(()=>{
       c.start=day(s);c.games=0;
     }
  }
- return {saleDelay,profile,salaryFloor,negotiation,seller,proposal,counterSale,interest,marketInterest,lower,limit,rep,needs,unavailable,refusal,sign,bid,loan,redeem,week,send,close,roles,day};
+ return {managed,blocked,saleDelay,profile,salaryFloor,negotiation,seller,proposal,counterSale,interest,marketInterest,lower,limit,rep,needs,unavailable,refusal,sign,bid,loan,redeem,week,send,close,roles,day};
 })();

@@ -21,11 +21,11 @@ const Rotations=(()=>{
       const world=desk===s?s:{...s,...desk};
       for(const p of Sim.squad(world))base[p.id]={...p.season,training:score(p)};
     }
-    snapshot.set(s,base);
+    snapshot.set(s.coach||s,base);
   }
   function week(s){
-    const base=snapshot.get(s);
-    snapshot.delete(s);
+    const base=snapshot.get(s.coach||s);
+    snapshot.delete(s.coach||s);
     const ids=own(s).map(d=>d.id);
     for(const id of Object.keys(s.rotations||{}))if(!ids.includes(id))delete s.rotations[id];
     for(const desk of own(s)){

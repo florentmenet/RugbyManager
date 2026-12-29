@@ -99,7 +99,7 @@ const featureArt=(t,d='')=>`<div class="artnumber">${t}${tiny(d)}</div>`;
    const done=s.week>52;
    const headline=done?'Fin de saison':s.coach.fired?'Poste à trouver':f?matchTitle(f):'Calendrier';
    const match=f?face(f)+tiny(esc(f.venue||club(f.home).stadium)+' &nbsp; · &nbsp; '+when(f.week)):crest()+tiny(done?'Bilan disponible':'Aucun match programmé');
-   const central=item('continue','calendar-days',headline,s.coach.fired?'Voir les offres':done?'Saison suivante':f&&f.week===s.week?'Jouer le match':'Continuer',sky+match,'focal');
+   const central=item('continue','calendar-days',headline,s.duo?'Valider mon tour':s.coach.fired?'Voir les offres':done?'Saison suivante':f&&f.week===s.week?'Jouer le match':'Continuer',sky+match,'focal');
    const reports=Object.keys(s.reports).filter(id=>s.players[id]).length;
    const right=nat()?item('market','users','Sélection','Gérer la liste',radial(s.callups.length,s.callups.length>1?'Convoqués':'Convoqué'),'radar'):
     s.prospects.length?item('youth','scan-search','Détection','Lire les rapports',radial(s.prospects.length,s.prospects.length>1?'Profils à étudier':'Profil à étudier'),'radar'):
@@ -211,8 +211,8 @@ const featureArt=(t,d='')=>`<div class="artnumber">${t}${tiny(d)}</div>`;
     <nav class="vm-areas" aria-label="Rubriques">${top}</nav>
     <div class="vm-right">${action('search',icon('search',18),'vm-ico vm-search','Rechercher un joueur')}${action('inbox',icon('mail',20)+mailBadge,'vm-ico vm-mail','Messages')}
      ${action('settings',icon('save',18),'vm-ico','Sauvegardes')}
-     <div class="actions row"><button data-act="continue">${s.week===53?'Intersaison':'Continuer'} ${icon('chevrons-right',18)}</button><button data-act="menu" aria-label="Options de simulation" aria-expanded="${menu}">${icon('chevron-down',16)}</button>
-     ${menu?`<div class="dropdown panel">${s.week===53?btn('season','Saison suivante','arrow-right'):btn('week','Simuler une semaine','play')+btn('month','Simuler quatre semaines','fast-forward')+btn('end','Simuler la fin de saison','skip-forward')}</div>`:''}</div>
+     <div class="actions row"><button data-act="continue">${s.duo?'Mon tour':s.week===53?'Intersaison':'Continuer'} ${icon('chevrons-right',18)}</button><button data-act="menu" aria-label="Options de simulation" aria-expanded="${menu}">${icon('chevron-down',16)}</button>
+     ${menu?`<div class="dropdown panel">${s.duo&&s.week!==53?btn('week','Valider une semaine','play'):s.week===53?btn('season','Saison suivante','arrow-right'):btn('week','Simuler une semaine','play')+btn('month','Simuler quatre semaines','fast-forward')+btn('end','Simuler la fin de saison','skip-forward')}</div>`:''}</div>
     </div></div>`;
  }
  function introduction(){
@@ -229,14 +229,14 @@ const featureArt=(t,d='')=>`<div class="artnumber">${t}${tiny(d)}</div>`;
    const name=title(page),back=action(hub,icon('arrow-left',17)+title(hub),'vm-back','Retour · '+title(hub));
    const link=page==='lineup'?more('tactics','Entraînement'):page==='tactics'?more('individual','Plans individuels'):page==='individual'?more('tactics','Entraînement'):'';
    const head=main?introduction():`<div class="vm-heading">${back}<h1>${name}</h1>${link}</div>`;
-   document.title=name+' · Rugby Manager 3.1';
+   document.title=name+' · Rugby Manager 3.2';
    return `<div class="vm">${mast()}<main class="vm-stage">${head}${Desk.dual()}<div class="${main?'portal':'vm-detail'}">${view()}</div></main>
      <footer class="vm-footer"><div><kbd>←</kbd><kbd>→</kbd> Rubriques <i></i> <kbd>↑</kbd><kbd>↓</kbd> Sélection <i></i> <kbd>↵</kbd> Ouvrir ${main?'':'<i></i><kbd>Échap</kbd> Retour'}</div>
      ${action('commandes',icon('circle-help',17)+'Commandes','vm-help')}</footer></div>`;
  }
  function navigate(by){go(hubs[(area(page)+by+hubs.length)%hubs.length])}
  function key(e){
-   if(busy||s.live||e.ctrlKey||e.altKey||e.metaKey||e.defaultPrevented)return;
+   if(busy||s.live||s.duo?.curtain||s.duo?.reveal||e.ctrlKey||e.altKey||e.metaKey||e.defaultPrevented)return;
    if(e.key==='Escape'){
      if($('#overlay').firstChild){closeModal();return}
      if(menu){menu=false;render();return}

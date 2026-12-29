@@ -117,7 +117,7 @@ const Sport=(()=>{
     if(p.gym?.type==='mass'){v.power+=4*pct;v.scrum+=2*pct;v.pace-=2*pct}
     if(p.gym?.type==='speed'){v.burst+=5*pct;v.agility+=4*pct;v.power-=2*pct}
     if(p.gym?.type==='cardio'){v.stamina+=7*pct;v.pace+=2*pct}
-    for(const k of keys)v[k]=bound(Math.round(v[k])+(p.tech?.bonus?.[k]||0),10,99);
+    for(const k of keys)v[k]=bound(Math.round(v[k])+(p.tech?.bonus?.[k]||0)+(p.legacySkill?.skill===k?2:0),10,99);
     cache.set(p,{v,tag,bonus:p.tech?.bonus});return v;
   }
   function init(world,p){

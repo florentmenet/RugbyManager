@@ -115,6 +115,7 @@ const Match = (() => {
     if(t.kicker===off.id)t.kicker=knows(on,roles[outIndex])?on.id:null;
     t.subs++;
     note(m,m.minute,side,'sub',on,on.name+' remplace '+off.name+'.');
+    if(side===0&&t.sendoff)Heritage.captain(m);
     return true;
   }
   function auto(m,side){
@@ -144,7 +145,14 @@ const Match = (() => {
     }
   }
   const jumpTargets={short:3,middle:4,deep:7};
+  const routine=t=>t.strategy?.call?Direct.routine(t):null;
+  function announce(m,minute,side,call){
+    call.c.used++;
+    note(m,minute,side,'combo',call.jumper,'« '+call.c.name+' » · '+call.decoy.name+' attire le contre, '+call.jumper.name+' monte au saut. Sortie prévue vers '+call.finisher.name+'.');
+  }
   function jumper(t){
+    const called=routine(t);
+    if(called)return called.jumper;
     const pick=t.lineup[jumpTargets[t.strategy?.target]];
     if(playable(pick))return pick;
     let best=null,weight=-1;
@@ -195,12 +203,13 @@ const Match = (() => {
     const throwing=playable(hook)?(hook.skills?.jump??hook.rating)-.14*(100-hook.energy):26;
     const catchBall=jump?(jump.skills?.jump??jump.rating)-.14*(100-jump.energy):26;
     const targetRisk=instructions.target==='short'?4:instructions.target==='deep'?-5:0;
-    const lineout=.4*throwing+.6*catchBall+bias+(instructions.conquest==='contest'?4:0)+targetRisk;
-    return {pack:pack/8+plan.pack+bias,run:run/7+plan.run+bias,foot:foot/3+plan.foot+bias,
+    const lineout=.4*throwing+.6*catchBall+bias+(instructions.conquest==='contest'?4:0)+(routine(t)?.lift??targetRisk);
+    const values={pack:pack/8+plan.pack+bias,run:run/7+plan.run+bias,foot:foot/3+plan.foot+bias,
       scrum:scrum/11+bias+(instructions.conquest==='scrum'?5:0),lineout,
       def:def/15+bias+(blitz?1.8:0),ruck:ruck/8+bias,passing:passing/(7+8*.2)+bias,
       fouls:speed.fouls+(blitz?.07:0)+clamp((73-discipline/15)*.003,-.06,.08),
       level:(pack+run)/15+bias,plan,speed};
+    return t.cover?Direct.adjust(t,values):values;
   }
   function wall(defense,tactic){
     const close=['maul','pick','power'].includes(tactic);
@@ -277,7 +286,8 @@ const Match = (() => {
     const field=(34-distance)*.004;
     const touch=clamp(.84+(att.lineout-def.lineout)*.007+(att.foot-75)*.003-(wind?.11:wet?.045:0),.48,.97);
     const scrum=clamp(.91+(att.scrum-def.scrum)*.008-(wet?.035:0),.54,.99);
-    const maul=(drive?.065:0)+(team.tactic==='maul'?.035:0)+(team.strategy?.target==='deep'?.05:team.strategy?.target==='short'?-.04:0);
+    const call=routine(team);
+    const maul=(drive?.065:0)+(team.tactic==='maul'?.035:0)+(call?call.edge*.009:team.strategy?.target==='deep'?.05:team.strategy?.target==='short'?-.04:0);
     const chances={
       posts:accuracy(m,p,'penalty',distance),
       touch:touch*clamp(.34+(att.pack-def.def)*.008+maul+field,.10,.65),
@@ -295,6 +305,8 @@ const Match = (() => {
       goal(m,s,minute,'penalty',distance);return;
     }
     let opportunity=chances[choice];
+    const call=choice==='touch'&&routine(t);
+    if(call)announce(m,minute,s,call);
     if(choice!=='tap'){
       const touch=choice==='touch',stat=touch?'lineouts':'scrums',target=touch?jumper(t):t.lineup[1];
       st[stat][s]++;
@@ -304,18 +316,38 @@ const Match = (() => {
         return;
       }
       opportunity/=d[choice];st[stat+'Won'][s]++;
-      note(m,minute,s,touch?'lineout':'scrum',target,touch?(target?.name||'Le sauteur')+' capte le ballon en touche. Le maul avance.':'La mêlée avance et libère le ballon.');
+      note(m,minute,s,touch?'lineout':'scrum',target,touch?(target?.name||'Le sauteur')+' capte le ballon en touche.'+(call&&call.c.release!=='maul'?' Le ballon sort vite.':' Le maul avance.'):'La mêlée avance et libère le ballon.');
     }else note(m,minute,s,'tap',null,'Pénalité jouée rapidement à la main.');
     if(random(m)>=opportunity){
       st.turnovers[1-s]++;
       note(m,minute,1-s,'tackle',null,'La défense résiste et récupère le ballon.');
       return;
     }
-    const scorer=pick(m,t,choice==='tap'?choices.wide:choices.power);
+    const scorer=call?call.finisher:pick(m,t,choice==='tap'?choices.wide:choices.power);
     if(!scorer)return;
     scorer.tries++;m.tries[s]++;st.metres[s]+=Math.max(3,distance-5);
     note(m,minute,s,'try',scorer,'Essai de '+scorer.name+' sur la combinaison choisie !',5);
     goal(m,s,minute,'conversion');
+  }
+  // La recherche d’un 50:22 n’est proposée que sur une sortie de camp.
+  // Un premier essai attire l’arrière adverse en couverture du couloir.
+  function fifty(m,s,minute){
+    const t=teamAt(m,s),opponent=teamAt(m,1-s);
+    if(!t.strategy?.fifty||random(m)>.145)return null;
+    const p=[t.lineup[9],t.lineup[14],t.lineup[8]].find(playable);
+    if(!p)return null;
+    const back=opponent.lineup[14],cover=playable(back)?(back.skills?.vision??back.rating):42;
+    const precision=.68*(p.skills?.kick??p.rating)+.32*(p.skills?.vision??p.rating);
+    const success=random(m)<clamp(.40+(precision-cover)*.009-(t.fiftyWatched?.13:0)
+      -(m.weather==='Vent fort'?.12:0)-(100-p.energy)*.0015,.08,.68);
+    (m.stats.fifty??=[0,0])[s]++;
+    m.stats.fiftyWon??=[0,0];
+    if(success)m.stats.fiftyWon[s]++;
+    note(m,minute,s,'fifty',p,p.name+(success?
+      ' trouve le 50:22 ! Depuis son camp, le ballon rebondit avant la touche dans les 22. Lancer conservé.':
+      ' cherche le 50:22. Le fond du terrain est couvert, la défense récupère.'));
+    t.fiftyWatched=true;
+    return success;
   }
   function phase(m,str,minute,interactive){
     const st=m.stats,wind=m.weather==='Vent fort',wet=m.weather==='Pluie';
@@ -324,8 +356,12 @@ const Match = (() => {
       (str[0].pack-str[1].pack)*.42+str[0].plan.ball-str[1].plan.ball;
     const homeBall=clamp(.50+.006*edge,.29,.71);
     let s=random(m)<homeBall?0:1;
-    let piece=random(m);
-    const kind = piece<.32 ? 'scrums' : piece<(wet ? .99 : .94) ? 'lineouts' : null;
+    const attempt=fifty(m,s,minute-1);
+    if(attempt===false)s=1-s;
+    const piece=random(m);
+    const kind = attempt===true?'lineouts':attempt===false?null:piece<.32 ? 'scrums' : piece<(wet ? .99 : .94) ? 'lineouts' : null;
+    const call=kind==='lineouts'&&routine(teamAt(m,s));
+    if(call)announce(m,minute-1,s,call);
     let won=true;
     if(kind){
       st[kind][s]++;
@@ -348,15 +384,17 @@ const Match = (() => {
     const counter=(counters[team.tactic]===enemy.tactic?1:0)-(counters[enemy.tactic]===team.tactic?1:0);
     const kick=team.tactic==='kick',close=['maul','pick','power'].includes(team.tactic);
     const drive=kind==='lineouts'&&team.strategy?.conquest==='drive';
-    const deep=kind==='lineouts'&&team.strategy?.target==='deep';
+    const deep=kind==='lineouts'&&!call&&team.strategy?.target==='deep';
+    const space=team.fiftyWatched&&['wide','offload'].includes(team.tactic)?3:0;
+    const platform=(attempt&&won?7:0)+(won&&call?call.edge:0)+space;
     const weather=wet?(kick?2:close?1.5:-1.5):wind&&kick?-3:0;
     const push=clamp(power*.30+pace*.37+(att.foot-def.foot)*.15+(att.level-def.def)*.18+
-      bias+counter*1.95-wall(enemy.strategy?.defense,team.tactic)+weather+(drive?2:0)+(deep?1:0),-29,29);
+      bias+counter*1.95-wall(enemy.strategy?.defense,team.tactic)+weather+(drive?2:0)+(deep?1:0)+platform,-29,29);
     const speed=att.speed.tempo;
     m.phases++;
     const ball=clamp(.68+random(m)*.22+att.plan.ball*.012,.57,.97);
     m.posTime+=s===0?ball:1-ball;
-    const territory=clamp(.52+push*.006+att.plan.foot*.012+random(m)*.32,.22,.98);
+    const territory=attempt&&won?.89:clamp(.52+push*.006+att.plan.foot*.012+random(m)*.32,.22,.98);
     m.fieldTime+=s===0?territory:1-territory;
     st.possession[0]=Math.round(100*m.posTime/m.phases);st.possession[1]=100-st.possession[0];
     st.territory[0]=Math.round(100*m.fieldTime/m.phases);st.territory[1]=100-st.territory[0];
@@ -379,7 +417,7 @@ const Match = (() => {
       speed*.002+(kind&&!won ? .025:0)+(urgent ? .025:0),.037,.448);
     const action=random(m);
     if(action<chance){
-      const scorer=pick(m,team,pack?choices.power:wide?choices.wide:choices.normal);
+      const scorer=call&&won&&playable(call.finisher)?call.finisher:pick(m,team,pack?choices.power:wide?choices.wide:choices.normal);
       if(!scorer)return;
       const spot=roles[team.lineup.indexOf(scorer)];
       const finish=spot==='WG'||spot==='FB' ?
@@ -395,9 +433,10 @@ const Match = (() => {
     const posts=clamp(.232+att.plan.kick+(wet ? .035:0)-(wind ? .028:0)+
       (urgent?-.13:minute>=70&&gap>0&&gap<=3 ? .10:0),.05,.48);
     if(foul&&action<chance+posts){
-      const canAsk=interactive&&team.manual&&minute>=10&&minute%5===0&&
+      const keyKick=team.watchPenalty&&minute>=60&&Math.abs(gap)<=7;
+      const canAsk=interactive&&minute>=10&&minute%5===0&&(keyKick||team.manual&&
         ((m.decisions||0)<1||((m.decisions||0)<2&&minute>=55&&minute-(m.lastDecision||0)>=15)||
-          ((m.decisions||0)<3&&minute>=75&&Math.abs(gap)<=7));
+          ((m.decisions||0)<3&&minute>=75&&Math.abs(gap)<=7)));
       if(canAsk){
         const distance=boundDistance(territory);
         m.decision=penaltyOptions(m,s,minute,distance,str);
@@ -431,6 +470,7 @@ const Match = (() => {
         const p=team.lineup[i];
         if(p?.yellowUntil && p.yellowUntil<=minute){
           note(m,p.yellowUntil,s,'return',p,p.name+' retrouve ses partenaires.');
+          if(team.cover?.id===p.id)delete team.cover;
           p.yellowUntil=0;
         }
       }

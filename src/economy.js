@@ -8,7 +8,7 @@ const Economy=(()=>{
   const traineePay=t=>[46,34,26,21][Business.lower(t)];
   const wage=list=>list.reduce((a,p)=>a+p.wage,0);
   const ceiling=(s,t)=>Finance.reference(s,t);
-  const clubs=s=>Object.values(s.teams).filter(t=>!t.national&&t.id!==Office.host(s));
+  const clubs=s=>Object.values(s.teams).filter(t=>!t.national&&!Business.managed(s,t.id));
   function rosters(s){
     const lists={};
     for(const id of Object.keys(s.teams))lists[id]=[];
@@ -31,7 +31,7 @@ const Economy=(()=>{
     for(const t of missing)account(s,t,lists[t.id]);
   }
   function canBuy(s,t,p,fee,list){
-    if(!t||t.national||t.id===Office.host(s)||p.club===t.id||p.loan||!Business.interest(t,p)||!Number.isFinite(fee)||fee<0)return false;
+    if(!t||t.national||Business.managed(s,t.id)||p.club===t.id||p.loan||p.joker||p.precontract||!Business.interest(t,p)||!Number.isFinite(fee)||fee<0)return false;
     list??=Sim.pool(s,t);
     const m=account(s,t,list);
     return m.funds>=fee&&list.length<54&&wage(list)+Sim.pay(p)<=m.cap;
@@ -57,12 +57,12 @@ const Economy=(()=>{
     return best;
   }
   function move(s,p,from,to,fee){
-    const host=Office.host(s),seller=s.teams[from],buyer=s.teams[to];
-    if(seller&&host!==from){
+    const seller=s.teams[from],buyer=s.teams[to];
+    if(seller&&!Business.managed(s,from)){
       const m=account(s,seller,Sim.pool(s,seller));
       m.funds+=fee;m.sales+=fee;
     }
-    if(buyer&&host!==to){
+    if(buyer&&!Business.managed(s,to)){
       const m=account(s,buyer,Sim.pool(s,buyer));
       m.funds-=fee;m.purchases+=fee;
     }
@@ -81,12 +81,12 @@ const Economy=(()=>{
   }
   function week(s){
     if(s.week%4||s.week>48)return;
-    const teams=clubs(s),lists=rosters(s),marked=new Set(s.deals.map(d=>d.id));
+    const teams=clubs(s),lists=rosters(s),marked=new Set([...s.deals,...(s.duo?.other.deals||[])].map(d=>d.id));
     const candidates=Object.fromEntries(Object.keys(needs).map(pos=>[pos,[]]));
     for(const t of teams){
       const list=lists[t.id];
       if(list.length<35)continue;
-      for(const p of list)if(p.contract===1&&!p.injury&&!p.loan&&!marked.has(p.id)&&p.age<35&&p.age+1<p.retire)
+      for(const p of list)if(p.contract===1&&!p.injury&&!p.loan&&!p.joker&&!p.precontract&&!marked.has(p.id)&&p.age<35&&p.age+1<p.retire)
         candidates[p.pos].push(p);
     }
     // Douze fenêtres d'observation. Chaque club réévalue ses priorités à tour de rôle.
@@ -177,7 +177,7 @@ const Economy=(()=>{
     }
   }
   function dossier(t,list){
-    if(t.national||t.id===Office.host(s))return '';
+    if(t.national||Business.managed(s,t.id))return '';
     const m=t.market;if(!m)return '';
     const targets=priorities(t,list).slice(0,2).map(p=>POS[p.pos].toLowerCase()).join(' et ');
     return `<section class="block"><div class="row wrap between"><h2>Politique sportive</h2>${tag(styles[m.style])}</div>

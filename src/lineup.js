@@ -151,7 +151,7 @@ const Lineup = (() => {
       </div>
 
       <div class="lu-roles">${control('Capitaine','captain',names)}${control('Buteur','kicker',names)}</div>
-      ${strategyControls(xv)}
+      ${strategyControls(xv)}${Direct.workshop()}
       <div class="row wrap">${navBtn('lineup','Composition','shirt','primary')}${navBtn('tactics','Entraînement','dumbbell')}</div>
     </section></div>`;
   }
@@ -452,7 +452,7 @@ const Lineup = (() => {
       case 'lu-clear':selected='';update();break;
       case 'lu-undo':rollback();break;
       case 'lu-cover':coverage();break;
-      case 'lu-duel':duel();break;
+      case 'lu-duel':duel(d.id||selected,d.other);break;
       case 'lu-trade':closeModal();selected=duelIds[0];swap(duelIds[1]);break;
       case 'lu-planner':planner();break;
       case 'lu-edit':editSheet(+d.id);break;

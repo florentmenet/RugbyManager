@@ -1,0 +1,28 @@
+.dr-workshop h2 svg,.dr-mux b svg,.dr-stop svg{color:var(--mint);vertical-align:middle}
+.dr-workshop p,.dr-call p{font-size:13px;margin:6px 0;color:var(--muted)}
+.dr-tactic{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.dr-tactic p{flex:1 1 270px}
+.dr-call{overflow-wrap:anywhere}
+.dr-call p:last-of-type{margin-bottom:12px}
+.dr-check{display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:11px;padding:12px;cursor:pointer}
+.dr-check:has(:checked){background:#9977fa1c;border-color:#b595ff7a}
+.dr-check input[type=checkbox]{width:19px;height:19px;min-height:0;margin:0;padding:0;accent-color:var(--mint)}
+.lv-root .dr-mux{padding:10px 14px;margin-top:12px;background:linear-gradient(115deg,#212e45,#2c2549)}
+.dr-mux>.row>b,.dr-mine{color:var(--mint)}
+.dr-mux>.row>span{font-size:12px;color:#ddd8f2}
+.dr-scores{display:flex;flex-wrap:wrap;gap:5px;margin-top:9px}
+.dr-scores span{flex:1 0 auto;padding:6px 8px;white-space:nowrap;letter-spacing:.01em;background:#100b255e;border-radius:6px;text-align:center;color:#cac5df;font-size:11px}
+.dr-scores b{color:#fff;font-size:12px;margin:0 3px}
+.dr-ladder{margin-top:10px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:20px}
+.dr-ladder>div{display:grid;align-items:center;gap:8px;grid-template-columns:24px minmax(0,1fr) 32px 55px;padding:6px 8px;border-top:1px solid var(--line)}
+.dr-ladder>div>b:last-child{text-align:right}
+.dr-ladder>div>span{overflow-wrap:anywhere}
+.dr-mine{background:#4bfec812}
+.dr-cover,.dr-stop{padding:12px 16px;border:1px solid #ffcc6d5e;background:#ffca680a;border-radius:12px}
+.dr-stop{margin-top:10px;border-color:#b595ff7a;background:#9977fa1c}
+.dr-cover{display:grid;gap:8px;margin-bottom:12px}
+.dr-cover b{color:#ffdc95}
+.dr-cover span{color:#ddd9ee;font-size:12px}
+.lv-root .dr-cover .lv-plans{display:flex;flex-wrap:wrap;gap:7px}
+.lv-root .dr-cover .lv-plans .lv-chip{flex:0 1 auto;padding-inline:12px}
+@container lv (max-width:670px){.dr-ladder{grid-template-columns:1fr}.dr-scores span{padding-inline:3px}.lv-controls>.row{width:100%}.lv-controls>.row .btn{flex:1 1 auto}}

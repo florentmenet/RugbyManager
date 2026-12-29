@@ -30,7 +30,7 @@ const Agenda=(()=>{
   // disponible le jour de clôture, jusqu'à la simulation de cette semaine.
   function actionable(world,offer){
     const p=world.players[offer.id];
-    if(!p||!world.teams[offer.to]||p.club!==offer.from||offer.end<=Business.day(world))return false;
+    if(!p||p.joker||p.precontract||!world.teams[offer.to]||p.club!==offer.from||offer.end<=Business.day(world))return false;
     if(offer.type==='bid')return p.club===Office.host(world);
     const club=clubDesk(world);
     return !Business.unavailable(club===world?world:{...world,id:club.id},p);
@@ -51,6 +51,10 @@ const Agenda=(()=>{
       });
     }
     for(const p of Sim.all(world)){
+      if(p.club===host&&p.joker)actions.push({
+        type:'joker',id:p.id,due:Math.min(52,p.joker.end?p.joker.end-july:52),
+        title:'Joker médical · '+p.name,detail:'Prolonger ou libérer',salary:p.wage
+      });
       const n=p.neg&&Business.negotiation(desk,p);
       if(!n||Business.unavailable(desk,p))continue;
       actions.push({
@@ -65,7 +69,7 @@ const Agenda=(()=>{
       });
     }
     if(world.week>=48){
-      const contracts=Sim.pool(world,world.teams[host]).filter(p=>!p.loan&&p.contract===1&&p.retire>p.age+1);
+      const contracts=Sim.pool(world,world.teams[host]).filter(p=>!p.loan&&!p.joker&&!p.precontract&&p.contract===1&&p.retire>p.age+1);
       const older=world.academy.filter(p=>p.age>=21);
       if(contracts.length)actions.push({type:'contracts',due:53,title:'Contrats à renouveler',detail:contracts.length+' avant le changement de saison'});
       if(older.length)actions.push({type:'academy',due:53,title:'Dernière année au centre',detail:older.map(p=>p.name).join(', ')});
@@ -138,6 +142,10 @@ const Agenda=(()=>{
   }
 
   function openItem({kind,id}){
+    if(kind==='joker'){
+      go('deals');
+      return handle('rf-joker',{id});
+    }
     if(kind==='match')return showGame(id);
     if(kind==='reports')return go('reports');
     if(kind==='youth'||kind==='academy')return go(kind);

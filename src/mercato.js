@@ -8,7 +8,10 @@ const Mercato=(()=>{
     if(interest==='open')return 'Intéressé par le club';
     if(interest==='unknown')return 'Intérêt à vérifier';
     if(p.loan)return 'Déjà prêté';
-    if(p.blocked===s.id&&p.until>Business.day(s))return 'Discussions suspendues';
+    if(p.precontract)return 'Précontrat signé';
+    if(p.joker)return 'Joker médical';
+    if(Business.managed(s,p.club))return 'Autre manager';
+    if(Business.blocked(s,p))return 'Discussions suspendues';
     if(canBorrow(p))return 'Prêt seulement';
     return 'Projet refusé';
   }
@@ -19,7 +22,7 @@ const Mercato=(()=>{
     return `<small class="mc-interest mc-${interest}"${tip}>${interestLabel(p,interest)}</small>`;
   }
   function dealButton(p){
-    if(Business.marketInterest(s,p)==='closed')return '';
+    if(p.joker||p.precontract||Business.marketInterest(s,p)==='closed')return '';
     return btn('deal',p.club===s.id?'Prolonger':'Négocier','hand-coins','primary',p.id);
   }
   const check=(id,label,checked)=>`<label class="row"><input class="renew" type="checkbox" id="${id}" ${checked?'checked':''}>${label}</label>`;
@@ -37,7 +40,7 @@ const Mercato=(()=>{
   }
   function profile(p){
     if(nat()||s.academy.includes(p)||!s.players[p.id])return '';
-    if(p.club===s.id)return `<div class="block">${status(p)}
+    if(p.club===s.id)return Renforts.profile(p)+`<div class="block">${status(p)}
       ${p.loan?loanInfo(p):''}
       ${Relations.button(p)}</div>`;
     const interest=Business.marketInterest(s,p),r=currentBid(p);
@@ -47,7 +50,7 @@ const Mercato=(()=>{
       info=waiting?'Observation en cours. Rapport attendu dans une semaine.':'Envoyez un recruteur pour vérifier son intérêt en une semaine ou négociez directement.';
     }
     const color={closed:'pink',open:'mint',unknown:''};
-    return `<div class="block"><div class="row between wrap">${tag(interestLabel(p,interest),color[interest])}
+    return Renforts.profile(p)+`<div class="block"><div class="row between wrap">${tag(interestLabel(p,interest),color[interest])}
       ${canBorrow(p)?btn('mc-borrow','Demander un prêt','arrow-left-right','',p.id):''}</div>
       ${info?`<p>${esc(info)}</p>`:''}
       ${r?`<p>${esc(s.teams[r.to]?.short)} a proposé ${cash(r.fee)}. Réponse attendue dans ${r.end-Business.day(s)} semaines.</p>`:''}</div>`;
@@ -143,7 +146,7 @@ const Mercato=(()=>{
   }
   function view(){
     const roster=Sim.squad(s).sort((a,b)=>(a.morale??70)-(b.morale??70)),deals=(s.deals||[]).filter(d=>s.players[d.id]&&currentBid(s.players[d.id])===d);
-    return `<div class="stack">${budgetInfo()}${pending()}
+    return `<div class="stack">${budgetInfo()}${Renforts.banner()}${pending()}
       <section class="panel">${headline('Offres et concurrence',navBtn('market','Transferts','arrow-left-right'))}
       ${deals.map(offers).join('')||empty('Aucune offre en cours. Les clubs peuvent aussi se positionner sur vos favoris.')}</section>
       <section class="panel">${headline('Vie du groupe',tag(roster.filter(p=>p.worry||p.exit).length+' entretien(s)'))}
@@ -153,6 +156,7 @@ const Mercato=(()=>{
       ${s.moves.slice(0,20).map(m=>`<div class="ph border row between wrap"><span>${esc(m.name)}<small>${m.year}</small></span><span class="row">${esc(s.teams[m.from]?.short||'Libre')} ${icon('arrow-right',16)} ${esc(s.teams[m.to]?.short)}</span><b>${cash(m.amount)}</b></div>`).join('')||empty('Aucun mouvement enregistré.')}</section></div>`;
   }
   function action(act,d){
+    if(act.startsWith('rf-'))return Renforts.action(act,d);
     if(!act.startsWith('mc-')&&act!=='submitdeal')return false;
     const p=s.players[d.id];
     if(!p||nat())return true;

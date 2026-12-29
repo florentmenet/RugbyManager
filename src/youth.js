@@ -27,6 +27,7 @@ const Youth=(()=>{
      'academy-promote-confirm',p.id,'Signer le contrat');
  }
  function action(act,{id}){
+   if(Releve.action(act,id))return true;
    if(!['promote','release','academy-promote-confirm','academy-release-confirm'].includes(act))return false;
    const p=s.academy.find(player=>player.id===id);
    if(!p||nat()){
@@ -58,6 +59,7 @@ const Youth=(()=>{
  function seasonStart(s,golden=true){
    const t=Sim.team(s);
    if(t.national)return;
+   Releve.state(s);
    const teams=[s.id];
    const others=Object.values(s.teams).filter(c=>c.id!==s.id&&c.league===t.league);
    while(teams.length<8&&others.length)teams.push(others.splice(Sim.int(s,0,others.length-1),1)[0].id);
@@ -117,7 +119,7 @@ const Youth=(()=>{
    if(take){
      if(s.academy.length>=Finance.academyLimit(s))return 'Centre complet. Promouvez ou libérez un jeune pour faire de la place.';
      q.p.entered=stamp(s)-2026*52+1-4*(q.samples-1);
-     q.p.espoir={games:0,tries:0,points:0};s.academy.push(q.p);
+     q.p.espoir={games:0,tries:0,points:0};s.academy.push(q.p);Releve.register(s,q.p);
    }
    s.prospects=s.prospects.filter(x=>x!==q);
    return '';
@@ -133,8 +135,13 @@ const Youth=(()=>{
      s.prospects=s.prospects.filter(q=>!left.includes(q));
      Sim.notify(s,'Détection','Dossiers clos',left.map(q=>q.p.name).join(', ')+' · Délai dépassé ou signature ailleurs.','youth');
    }
-   const y=s.youth;if(!y)return;
-   if(![8,10,12,14,16,20,22,25,28,30,33,36,39,42,45,47].includes(s.week))return;
+   round(s);
+   Releve.week(s);
+ }
+ function round(s,tactic){
+   const y=s.youth;
+   if(!y||y.lastWeek===s.week||!Releve.weeks.includes(s.week)||y.played.length>=16)return false;
+   const directed=Releve.coached(s,tactic);
    const n=y.played.length,order=()=>y.table.sort((a,b)=>b.pts-a.pts||b.diff-a.diff);
    if(n===14){const r=order();y.rounds.push([[r[0].id,r[3].id],[r[1].id,r[2].id]])}
    if(n===15)y.rounds.push([y.played[14].map(g=>g.winner)]);
@@ -142,16 +149,15 @@ const Youth=(()=>{
    const level=id=>id!==s.id?s.teams[id].power*.62+14:(kids.reduce((v,p)=>v+p.rating,0)+Math.max(0,15-kids.length)*56)/15+s.director.quality*.6;
    const played=(y.rounds[n]||[]).map(([a,b])=>{
      const gap=level(a)-level(b)+2;
-     const scores=[1,-1].map(sign=>{
+     const own=a===s.id||b===s.id;
+     const managed=own&&directed;
+     const scores=managed?directed.scores:[1,-1].map(sign=>{
        const tries=clamp(Math.round(Sim.int(s,0,6)+sign*gap*.11),0,11);
        const pts=tries*5+Sim.int(s,0,tries)*2+Sim.int(s,0,3)*3;
-       if((sign===1?a:b)===s.id&&kids.length){
-         for(const p of kids){(p.espoir??={games:0,tries:0,points:0}).games++;if(p.rating<p.pot)p.growth+=.047}
-         for(let i=0;i<tries;i++){const p=Sim.pick(s,kids);p.espoir.tries++;p.espoir.points+=5}
-         (kids.find(p=>Positions.canPlay(p,'FH'))||kids[0]).espoir.points+=pts-tries*5;
-       }
+       if((sign===1?a:b)===s.id)Releve.experience(s,kids,tries,pts);
        return pts;
      });
+     if(managed)Releve.experience(s,directed.lineup,directed.tries,scores[a===s.id?0:1]);
      if(n>=14&&scores[0]===scores[1])scores[Sim.int(s,0,1)]+=3;
      const diff=scores[0]-scores[1],winner=diff>0?a:diff<0?b:null;
      if(n<14)for(const row of y.table.filter(r=>r.id===a||r.id===b)){
@@ -160,23 +166,25 @@ const Youth=(()=>{
      }
      return {a,b,scores,winner};
    });
-   y.played.push(played);order();
+   y.played.push(played);order();y.lastWeek=s.week;delete y.pilot;
    if(n===15){
     y.champion=played[0].winner;
     Sim.notify(s,'Formation','Finale des Espoirs',s.teams[y.champion].short+' remporte le titre. Votre centre termine '+(y.table.findIndex(r=>r.id===s.id)+1)+'ᵉ de la saison régulière.','espoirs');
    }
+   return true;
  }
  function dossier(q){
    const {p,previous}=q;
    const prior=previous?.when?reportDate(previous.when):'Précédent';
    const current=q.observedAt?reportDate(q.observedAt):'Actuel';
    const missing=q.samples>1&&!previous;
-   const label=q.local?'Candidature locale':profiles[q.profile];
+   const label=q.worldU20?'Mondial U20':q.local?'Candidature locale':profiles[q.profile];
    const left=q.until-stamp(s);
    const urgency=left<=0?'Dernière semaine':left+' sem. restante'+(left>1?'s':'');
    return `<section class="panel pad yu-dossier" data-prospect="${p.id}">
      <div class="row between wrap"><h2>${esc(p.name)}</h2>${tag(label)}</div>
      <p>${COUNTRY[p.nat]} · ${p.age} ans · ${Positions.label(p)}</p>
+     ${q.worldU20?`<p class="rv-highlight">${esc(q.action)}</p>`:''}
      <table class="yu-evaluation" aria-label="Estimations de ${esc(p.name)}">
        <thead><tr><th>Rapport</th><th>Niveau</th><th>Potentiel</th></tr></thead>
        <tbody>
@@ -195,20 +203,21 @@ const Youth=(()=>{
    </section>`;
  }
  function view(){
-   const active=s.jobs.filter(j=>j.youth);
+   const active=s.jobs.filter(j=>j.youth&&!j.worldU20);
    return `<div class="stack"><section class="panel pad"><div class="row between wrap"><h2>Centre de détection</h2>${navBtn('staff','Envoyer un recruteur','user-search','primary')}</div>
    <p>Un rapport toutes les quatre semaines. Garder un dossier ouvert affine l’estimation jusqu’à la fin de la mission. « Observer » donne la priorité au dossier, double les observations et réduit le risque de signature ailleurs. Les candidatures locales de juillet restent disponibles seize semaines.</p>
    ${active.map(j=>`<div class="block"><div class="row between"><b>${esc(s.scouts.find(a=>a.id===j.staff)?.name)} · ${COUNTRY[j.nat]||COUNTRY[team().nat]}</b>${tag((j.progress||0)+' / '+j.months+' mois')}</div>${bar(100*(j.progress||0)/j.months)}<small>${profiles[j.profile]} · Prochain rapport dans ${j.remaining} sem.</small></div>`).join('')}</section>
+   ${Releve.u20()}
    <div class="gridtwo">${s.prospects.slice().reverse().sort((a,b)=>Number(!!b.keep)-Number(!!a.keep)).map(dossier).join('')}</div>
    ${!s.prospects.length?empty('Aucun dossier ouvert. Lancez une mission jeunesse dans Staff.') :''}
    <section class="panel">${headline('Archives des rapports',navBtn('academy','Mon centre'))}${s.ylog.map(r=>`<div class="ph border row between"><span>${when(r.when%52+1,'date',Math.floor(r.when/52))} · ${esc(r.scout)} · ${r.month}/${r.total}</span><b>${r.n} ${r.n>1?'nouveaux':'nouveau'} · ${r.seen} suivi${r.seen>1?'s':''}</b></div>`).join('')}</section></div>`;
  }
  function espoirs(){
    const y=s.youth;
-   return `<div class="stack"><div class="panel pad"><h2>Espoirs · ${season()}</h2><p>${esc(s.director.name)} dirige l’équipe. Les quinze meilleurs espoirs disponibles jouent, avec des renforts locaux si nécessaire. Poule de huit clubs, quatre qualifiés pour les demi-finales.</p>${y.champion?tag('Champion · '+esc(club(y.champion).name),'mint'):tag(y.played.length+' / 16 journées')} ${y.golden?tag('Génération dorée','gold'):''}</div>
+   return `<div class="stack">${Releve.dashboard()}<div class="panel pad"><h2>Espoirs · ${season()}</h2><p>${esc(s.director.name)} dirige les matchs délégués. Les quinze meilleurs espoirs disponibles jouent, avec des renforts locaux si nécessaire. Poule de huit clubs, quatre qualifiés pour les demi-finales.</p>${y.champion?tag('Champion · '+esc(club(y.champion).name),'mint'):tag(y.played.length+' / 16 journées')} ${y.golden?tag('Génération dorée','gold'):''}</div>
    <div class="gridtwo"><section class="panel">${headline('Classement')}<table><tr><th>Équipe</th><th>G</th><th>Diff.</th><th>Pts</th></tr>${y.table.map(r=>`<tr><td class="${r.id===s.id?'positive':''}">${esc(club(r.id).short)}</td><td>${r.w}</td><td>${r.diff}</td><td>${r.pts}</td></tr>`).join('')}</table></section>
    <section class="panel">${headline('Meilleurs espoirs',more('academy','Centre'))}<div class="scroll"><table><tr><th>Joueur</th><th>MJ</th><th>Essais</th><th>Pts</th></tr>${s.academy.slice().sort((a,b)=>(b.espoir?.points||0)-(a.espoir?.points||0)).map(p=>`<tr data-act="player" data-id="${p.id}"><td>${esc(p.name)}</td><td>${p.espoir?.games||0}</td><td>${p.espoir?.tries||0}</td><td>${p.espoir?.points||0}</td></tr>`).join('')}</table></div></section></div>
    <section class="panel">${headline('Rencontres')}${y.played.map((games,i)=>games.filter(g=>i>=14||[g.a,g.b].includes(s.id)).map(g=>`<div class="row between ph border"><small>${i===15?'Finale':i===14?'Demi-finale':'J'+(i+1)}</small><b>${esc(club(g.a).short)}　${g.scores.join(' – ')}　${esc(club(g.b).short)}</b></div>`).join('')).reverse().join('')}</section></div>`;
  }
- return {init,seasonStart,tick,month,accept,profiles,view,espoirs,buttons,action,deadline};
+ return {init,seasonStart,tick,round,month,accept,profiles,view,espoirs,buttons,action,deadline};
 })();

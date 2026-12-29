@@ -24,7 +24,9 @@ const Rules=(()=>{
      const home=final.home===l.champion?final.away:final.home,away=Calendar.table(top).at(-2).id;
      const stage='Access Match · '+LEAGUES[higher];
      extra.push({home,away,access:higher,week:Math.min(52,Math.max(week,s.week)),stage,ko:true,score:null,tries:null});
-     if([home,away].includes(Office.host(s)))Sim.notify(s,'Compétition',stage,s.teams[home].name+' reçoit '+s.teams[away].name+'. Le vainqueur jouera en '+LEAGUES[higher]+'.','calendar');
+     Duo.each(s,()=>{
+       if([home,away].includes(Office.host(s)))Sim.notify(s,'Compétition',stage,s.teams[home].name+' reçoit '+s.teams[away].name+'. Le vainqueur jouera en '+LEAGUES[higher]+'.','calendar');
+     });
    }
    const groups=pools.map(k=>Sim.league(s,k)).filter(Boolean);
    if(!groups.length||groups[0].champion||!groups.every(g=>g.fixtures.every(f=>f.score)))return;
@@ -75,7 +77,9 @@ const Rules=(()=>{
    function swap(a,b){
      const x=s.teams[a],y=s.teams[b];
      [x.league,y.league]=[y.league,x.league];swapped.push([a,b]);
-     if(a===s.id||b===s.id)Sim.notify(s,'Direction',a===s.id?'Montée !':'Relégation','Vous jouerez en '+LEAGUES[s.teams[s.id].league]+' la saison prochaine.','history');
+     Duo.each(s,()=>{
+       if(a===s.id||b===s.id)Sim.notify(s,'Direction',a===s.id?'Montée !':'Relégation','Vous jouerez en '+LEAGUES[s.teams[s.id].league]+' la saison prochaine.','history');
+     });
    }
    for(const f of s.cal.cross||[])if(f.access){
      const top=Sim.league(s,f.access),low=Sim.league(s,s.teams[f.home].league);

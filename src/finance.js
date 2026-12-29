@@ -260,7 +260,7 @@ const Finance=(()=>{
    const entries=[{parts:b.now,week:s.week,year:s.year},...b.record].filter(v=>Object.keys(v.parts).length);
 
    return `<div class="stack fn">
-    <section class="panel pad"><div class="row wrap between"><h2>Règlement et effectif</h2><label class="row"><input type="checkbox" id="fin-strict" ${s.strict?'checked':''}>Appliquer les contraintes</label></div>
+    <section class="panel pad"><div class="row wrap between"><h2>Règlement et effectif</h2><label class="row"><input type="checkbox" id="fin-strict" ${s.strict?'checked':''} ${s.duo?.locked?'disabled':''}>${s.duo?'Contraintes des deux clubs'+(s.duo.locked?' · tour verrouillé':''):'Appliquer les contraintes'}</label></div>
     <p>Plafond ${cash(s.cap)} · ${s.strict?'Encadrement activé':'Enveloppe assouplie'} · ${t.league==='TOP14'?'Référence Top 14':'Plafond simulé'} de ${cash(ceilCap(s,t))}. La marge supplémentaire de ${cash(s.strict?b.caps.strictExtra:b.caps.extra)} est incluse dans le plafond. Les contrats existants sont garantis.${b.cover?' Le club couvre jusqu’à '+cash(b.cover)+' de dépassement cette saison pour les contrats hérités. Cette aide est divisée par deux chaque été.':''}</p>
     ${french(t)?`<div class="cells">${cell('JIFF sur la feuille',count(s)+'/23')}${cell('Moyenne',b.games?(b.total/b.games).toFixed(2):'—')}${cell('Cible',goal)}${cell('Non-JIFF inscrits',b.registered.length+'/'+max)}</div>
      <p>Parcours de formation simulés. Une moyenne insuffisante coûte 6 à 12 points la saison suivante. Chaque inscription supplémentaire en simulation coûte 30 k€.</p>
@@ -302,7 +302,7 @@ const Finance=(()=>{
  }
  function change(el){
    if(el.id==='fin-price')s.finance.price=Number(el.value);
-   else if(el.id==='fin-strict'){s.strict=el.checked;adjust(s)}
+   else if(el.id==='fin-strict'){if(s.duo?.locked)return true;s.strict=el.checked;Duo.each(s,()=>adjust(s))}
    else return false;
    save();render();return true;
  }

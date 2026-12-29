@@ -16,7 +16,7 @@ const Generations=(()=>{
      if(!byAge.has(p.age))byAge.set(p.age,[]);
      byAge.get(p.age).push(p);
    }
-   for(const p of Sim.all(s).concat(s.academy))add(p);
+   for(const p of Sim.all(s).concat(s.academy,s.duo?.other.academy||[]))add(p);
    if(!byAge.has(17))byAge.set(17,[]);
    for(const [age,list] of byAge){
      const key=s.year-age;
@@ -25,13 +25,13 @@ const Generations=(()=>{
      const previous=classes[key]&&list.find(p=>p.id===classes[key].id);
      let pool=list;
      if(!previous&&age<=18){
-       pool=list.filter(p=>s.academy.includes(p)||p.school||p.development);
+       pool=list.filter(p=>s.academy.includes(p)||s.duo?.other.academy.includes(p)||p.school||p.development);
        for(const p of pool)if(p.club)p.school??=p.club;
        // Chaque club partenaire forme un jeune. Aucun n'est inscrit d'office
        // dans le centre du manager, y compris en double mandat.
        const sizes={};
        for(const p of Sim.all(s))sizes[p.club]=(sizes[p.club]||0)+1;
-       const clubs=Object.values(s.teams).filter(t=>!t.national&&!t.temporary&&t.id!==Office.host(s)&&NAME_BANK[t.nat]&&sizes[t.id]);
+       const clubs=Object.values(s.teams).filter(t=>!t.national&&!t.temporary&&t.id!==Office.host(s)&&t.id!==s.duo?.other.id&&NAME_BANK[t.nat]&&sizes[t.id]);
        while(pool.length<10&&clubs.length){
          const t=clubs.splice(Sim.int(s,0,clubs.length-1),1)[0];
          const p=Sim.junior(s,t.id,Sim.pick(s,KIT),t.nat,4,true);
