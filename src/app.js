@@ -81,15 +81,7 @@ function restore(raw){
 }
 function loadGame(){
  try{const raw=localStorage.getItem(KEY)||localStorage.getItem('rm26-carriere-v1');if(raw)return restore(raw)}catch{toast('La sauvegarde enregistrée est illisible.')}
- const demo=Sim.create();
- Rules.create(demo,null,74467);
- while(demo.week<16)Sim.tick(demo);
- demo.news.forEach(m=>m.read=true);
- Sim.notify(demo,'Recrutement','Deux recruteurs disponibles','Lancez une mission ciblée ou partez à la recherche de jeunes talents.','staff');
- Sim.notify(demo,'Formation','Le point sur vos jeunes talents','Six espoirs sont en formation. Leurs potentiels se précisent de semaine en semaine.','academy');
- Sim.notify(demo,'Staff technique','Préparer le prochain match','Vous pouvez demander une analyse dans Messages et comparer les XV avant de composer votre équipe.','inbox');
- const note=Briefing.send(demo,Sim.next(demo));if(note)note.read=false;
- return demo;
+ return null;
 }
 function form(id,limit=5){
  const games=Sim.fixtures(s,id).filter(f=>f.score).slice(-limit);
@@ -318,33 +310,23 @@ function go(pg){
  render();window.scrollTo(0,0);
 }
 function closeModal(){
+ if(Welcome.active())Welcome.unlock();
  $('#overlay').innerHTML='';document.body.classList.remove('locked');modal='';current='';
 }
 function openModal(title,content,wide=false){
  $('#overlay').innerHTML=`<div class="modalbg"><div class="dialog panel ${wide?'wide':''}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="ph row between"><h2>${esc(title)}</h2><button class="icon" data-act="close" aria-label="Fermer">${icon('x',21)}</button></div><div class="modalbody">${content}</div></div></div>`;
  document.body.classList.add('locked');
+ if(Welcome.active())Welcome.lock();
 }
 function modalPlayer(id){
  const p=player(id);
  if(p){current=id;modal='player';openModal('Fiche joueur',profile(p))}
 }
-function newClubs(id){
- const list=DATA.clubs.concat(NATIONAL).filter(t=>t.league===id);
- return list.map(t=>`<button class="choice row" data-act="choose" data-id="${t.id}">${badge(t,39)}<span class="stretch"><b>${esc(t.name)}</b><small>${esc(t.stadium)}</small></span>${icon('chevron-right',17)}</button>`).join('');
-}
-function newGame(){
- openModal('Nouvelle carrière',`<div class="gridtwo">${field('Nom du manager',`<input id="manager" maxlength="28" value="${esc(s.manager)}">`)}${field('Championnat ou sélection',sel('pickleague',Object.fromEntries(Object.entries(LEAGUES).filter(([k])=>DATA.clubs.concat(NATIONAL).some(t=>t.league===k))),team().league))}</div>
- <p>${DATA.clubs.length} clubs et ${NATIONAL.length} sélections · Début en juillet 2026</p>
- <div class="gridtwo">${field('Âge',moneyInput('managerAge',36,18))}${field('Nationalité',sel('managerNat',COUNTRY,'FRA'))}<label class="row"><input type="checkbox" class="renew" id="strict">Règles JIFF et plafond renforcé</label><label class="row"><input type="checkbox" class="renew" id="dismiss">Licenciement possible</label></div>${Duo.settings()}${Desk.custom()}<p>Choisissez l’équipe à reprendre ou à remplacer</p>
- <div id="clubgrid" class="gridtwo">${newClubs(team().league)}</div>`,true);
- $('.createbox').hidden=!!NATIONAL.find(t=>t.league===$('#pickleague').value);
- $('#clubgrid').innerHTML=newClubs($('#pickleague').value);
-}
 function settings(){
  openModal('Ma carrière',`<div class="row">${badge(team(),49)}<div><h2>${esc(s.manager)}</h2><p>${esc(team().name)} · ${season()}</p></div></div><div class="block stack">
  ${btn('save','Sauvegarder dans ce navigateur','save','primary')}${btn('export','Exporter la carrière (.json)','download')}${btn('import','Importer une carrière','upload')}${btn('new','Nouvelle carrière','circle-plus')}</div>
  ${Vault.view()}<p>La sauvegarde automatique utilise ce navigateur. Exportez un fichier avant de changer d’appareil ou de commencer une nouvelle partie.</p>
- <details><summary>Règles et sources · Version 3.2</summary><p>La partie de découverte démarre à Toulouse après cinq journées simulées. « Nouvelle carrière » repart au premier samedi de juillet. Continuez jusqu’au prochain match, jouez-le en direct ou utilisez le menu de simulation. Une saison compte 52 semaines. Le champion de Pro D2 remplace le 14ᵉ du Top 14. Le finaliste battu reçoit le 13ᵉ en barrage. Le même principe relie Nationale et Pro D2.</p>
+ <details><summary>Règles et sources · Version 3.2</summary><p>Une nouvelle carrière commence le premier samedi de juillet 2026 avec l’équipe de votre choix. Continuez jusqu’au prochain match, jouez-le en direct ou utilisez le menu de simulation. Une saison compte 52 semaines. Le champion de Pro D2 remplace le 14ᵉ du Top 14. Le finaliste battu reçoit le 13ᵉ en barrage. Le même principe relie Nationale et Pro D2.</p>
  <p>La projection du staff est réévaluée en juillet. Les profils remarqués partagent des indices, sans garantie de réussite. Minutes, âge et forme font varier la projection. Le staff réduit l’incertitude et accompagne les espoirs. Les retraites interviennent de 38 à 42 ans.</p><p>Effectifs 2026 et 2026–27 issus de It’s Rugby, Japan Rugby League One et Wikipédia. Les données signalées par * sont estimées. Les contrats, notes, budgets, calendriers, sélections et blessures sont simulés. Les joueurs générés sont signalés. Détails et crédits dans le dossier source.</p></details>`);Vault.opened();
 }
 function searchModal(){
@@ -451,31 +433,25 @@ function advance(until=0,confirmed=false){
 }
 let pending;
 function handle(act,d){
- if((s.duo?.curtain||s.duo?.reveal)&&!act.startsWith('duo-'))return;
- const id=d.id,p=player(id);
- if(Direct.action(act,d)||Briefing.action(act,d)||Heritage.action(act,d)||Duo.action(act,d)||PositionsPanel.action(act,d)||MatchPlan.action(act,d)||Training.action(act,d)||Youth.action(act,d)||Relations.action(act,d)||Coaching.action(act,d)||Live.action(act,d)||Lineup.action(act,d)||Cups.action(act,d)||Finance.action(act,d)||Sport.action(act,d)||Mercato.action(act,d)||Vault.action(act,d)||Desk.action(act,id))return;
+ if((s?.duo?.curtain||s?.duo?.reveal)&&!act.startsWith('duo-'))return;
  switch(act){
- case 'go':return go(d.page);
  case 'close':return closeModal();
- case 'menu':menu=!menu;return render();
- case 'settings':return settings();
- case 'new':return newGame();
- case 'choose':{
-   const manager=$('#manager').value.trim().replace(/[<>"\u0000]/g,'')||'Alex Martin';
-
-   const t=DATA.clubs.concat(NATIONAL).find(t=>t.id===id);const partner=Duo.options(t);
-   if(partner===false)return toast('Choisissez deux clubs différents pour jouer à deux.');
-   pending={id,partner,...Desk.options(t)};
-   return confirmBox('Démarrer une carrière',`<div class="row">${badge(pending.custom||t,50)}<div><h2>${pending.custom?esc(pending.custom.name)+' remplace ':''}${esc(t.name)}</h2><p>${esc(manager)} · ${t.national?'Sélectionneur':'Entraîneur'}</p></div></div>${partner?'<p>Second manager · '+esc(partner.manager)+' · '+esc(DATA.clubs.find(c=>c.id===partner.id).name)+'</p>':''}<p>Votre sauvegarde locale sera remplacée. Vous pouvez d’abord exporter la partie en cours.</p>${btn('export','Exporter la partie actuelle','download')}`,'startnew','','Commencer');
- }
- case 'startnew':Vault.reset();s=Desk.start(pending);pending=null;save();return go('home');
- case 'save':if(save()){closeModal();toast('Carrière sauvegardée.')}return;
+ case 'new':return Welcome.open();
  case 'export':{
    const link=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify(s)],{type:'application/json'}));
    link.download='Rugby-Manager-'+s.id+'-'+s.year+'-S'+s.week+'.json';link.href=url;link.click();setTimeout(()=>URL.revokeObjectURL(url),2000);return;
  }
  case 'import':$('#import').click();return;
  case 'loadfile':Vault.reset();s=pending;pending=null;save();go('home');return toast('Sauvegarde importée.');
+ }
+ if(Welcome.active())return Welcome.action(act,d);
+ const id=d.id,p=player(id);
+ if(Direct.action(act,d)||Briefing.action(act,d)||Heritage.action(act,d)||Duo.action(act,d)||PositionsPanel.action(act,d)||MatchPlan.action(act,d)||Training.action(act,d)||Youth.action(act,d)||Relations.action(act,d)||Coaching.action(act,d)||Live.action(act,d)||Lineup.action(act,d)||Cups.action(act,d)||Finance.action(act,d)||Sport.action(act,d)||Mercato.action(act,d)||Vault.action(act,d)||Desk.action(act,id))return;
+ switch(act){
+ case 'go':return go(d.page);
+ case 'menu':menu=!menu;return render();
+ case 'settings':return settings();
+ case 'save':if(save()){closeModal();toast('Carrière sauvegardée.')}return;
  case 'search':return searchModal();
  case 'tab':tab=id;offset=0;return render();
  case 'game':return showGame(id);
@@ -557,31 +533,32 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('input',e=>{
  const el=e.target;
- if(el.id.startsWith('custom'))$('#preview').innerHTML=badge(Desk.customTeam(),65)+esc(Desk.customTeam().name);
+ if(Welcome.active())return Welcome.input(el);
  if(el.id==='dev-search')PositionsPanel.search(el.value);
  if(el.id==='searchall')hits(el.value);
  if(el.id==='q'){filter.q=el.value;offset=0;$('#rows').innerHTML=filtered()}
 });
 document.addEventListener('change',async e=>{
  const el=e.target,id=el.id,value=el.value;
+ if(id==='import'&&el.files.length){
+  try{
+   const file=el.files[0];if(file.size>25000000)throw Error();
+   pending=restore(await file.text());
+   confirmBox('Charger cette sauvegarde',`<p>${esc(pending.manager)} · ${esc(Sim.team(pending).name)} · ${season(pending.year)}.${s?' La partie locale sera remplacée.':''}</p>`,'loadfile','','Charger');
+  }catch{toast('Sauvegarde incompatible ou incomplète.')}
+  el.value='';return;
+ }
+ if(Welcome.active())return Welcome.change(el);
  if(Briefing.change(el)||PositionsPanel.change(el)||MatchPlan.change(el)||Training.change(el)||Lineup.change(el)||Sport.change(el)||Finance.change(el)||Cups.change(el))return;
  if(el.classList.contains('renew')&&$('#renewtotal'))return checkPayroll();
  if(['pos','maxAge','minRating','division','born','interest','hint','generation','flex'].includes(id)){filter[id]=value;offset=0;$('#rows').innerHTML=filtered()}
  if(['training','tactic','intensity'].includes(id)){s[id]=value;save();render()}
  if(id==='individual'){player(current).training=value;save();render();modalPlayer(current);toast('Charge individuelle mise à jour.')}
- if(id==='pickleague'){$('#clubgrid').innerHTML=newClubs(value);$('.createbox').hidden=!!NATIONAL.find(t=>t.league===value)}
  if(id==='jobtype'){$('#jobfilter').style.display=value==='youth'?'none':'';$('#yufields').style.display=value==='youth'?'':'none'}
  if(id==='competition'){leagueId=value;tab='';render()}
  if(id==='round'){tab=value;render()}
- if(id==='import'&&el.files.length){
-  try{
-   const file=el.files[0];if(file.size>25000000)throw Error();
-   pending=restore(await file.text());
-   confirmBox('Charger cette sauvegarde',`<p>${esc(pending.manager)} · ${esc(Sim.team(pending).name)} · ${season(pending.year)}. La partie locale sera remplacée.</p>`,'loadfile','','Charger');
-  }catch{toast('Sauvegarde incompatible ou incomplète.')}
-  el.value='';
- }
 });
-document.addEventListener('keydown',Vestiaire.key);
+document.addEventListener('keydown',e=>Welcome.active()?Welcome.key(e):Vestiaire.key(e));
 s=loadGame();
-render();
+if(s)render();
+else Welcome.open();

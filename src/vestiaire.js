@@ -1,8 +1,8 @@
 /* Six rubriques, sans état de carrière supplémentaire. Les tuiles lisent le monde courant. */
 const Vestiaire=(()=>{
  const tiny=(v,css='')=>`<small class="${css}">${v}</small>`;
-function shirt(){
- const t=team(),k='vm-shirt';
+function shirt(t=team()){
+ const k='vm-shirt';
  const safe=(v,def)=>/^#[0-9a-f]{6}$/i.test(v)?v:def;
  const c=safe(t.color,'#dd0f26'),dark=safe(t.second,'#151419'),trim='#fceae3';
  const light=Number.parseInt(dark.slice(1,3),16)*.3+Number.parseInt(dark.slice(3,5),16)*.6+Number.parseInt(dark.slice(5,7),16)*.1>160;
@@ -267,5 +267,5 @@ const featureArt=(t,d='')=>`<div class="artnumber">${t}${tiny(d)}</div>`;
    if(Math.abs(x)>75&&Math.abs(x)>2*Math.abs(y))navigate(x>0?-1:1);
    start=null;
  },{passive:true});
- return {title,render:shell,key};
+ return {title,render:shell,key,mark,shirt};
 })();

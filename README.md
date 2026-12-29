@@ -2,13 +2,13 @@
 
 Dirige un club ou une sélection de rugby à XV, construis ton effectif et dispute autant de saisons que tu veux. Tu peux aussi cumuler les deux fonctions en cours de carrière.
 
-**[Télécharger le jeu en un fichier](https://github.com/florentmenet/RugbyManager/raw/refs/heads/main/RugbyManager.html)**
+**[Jouer directement dans le navigateur](https://florentmenet.github.io/RugbyManager/RugbyManager.html)** · **[Télécharger le jeu en un fichier](https://github.com/florentmenet/RugbyManager/raw/refs/heads/main/RugbyManager.html)**
 
-Ouvre `RugbyManager.html` dans un navigateur récent. Il contient les effectifs, les graphismes et le moteur du jeu. Tu peux jouer hors ligne. Si GitHub affiche la page du fichier, clique sur **Download raw file** en haut à droite. Pour poursuivre une ancienne partie, [exporte ta sauvegarde](#reprendre-une-carrière) avant de remplacer le fichier.
+Pour jouer hors ligne, ouvre le fichier téléchargé `RugbyManager.html` dans un navigateur récent. Il contient les effectifs, les graphismes et le moteur du jeu. Si GitHub affiche la page du fichier, clique sur **Download raw file** en haut à droite. Pour poursuivre une ancienne partie, [exporte ta sauvegarde](#reprendre-une-carrière) avant de remplacer le fichier.
 
-![L’accueil du Stade Toulousain avant la réception de Bordeaux Bègles](docs/tableau-de-bord.png)
+![Nouvelle carrière, du choix d’une équipe existante à la création de ton propre club](docs/accueil-carriere.png)
 
-[Équipe](docs/equipe.png) · [Composition](docs/composition.png) · [Entraînement](docs/entrainement.png) · [Profils remarqués](docs/generations.png)
+[Tableau de bord](docs/tableau-de-bord.png) · [Équipe](docs/equipe.png) · [Composition](docs/composition.png) · [Entraînement](docs/entrainement.png) · [Profils remarqués](docs/generations.png)
 
 ## Nouveautés de la version 3.2
 
@@ -46,7 +46,7 @@ Le filtre **Conseils** regroupe les messages de l’adjoint. Ils concernent nota
 
 ### Deux managers sur le même ordinateur
 
-Dans **Plus → Nouvelle carrière**, déplie **Jouer à deux sur cet ordinateur**, active le mode, indique le second manager et son club, puis choisis un autre club pour le premier. Chaque manager conserve son équipe au fil des saisons. Les licenciements et les mandats nationaux sont désactivés dans cette partie. Le réglage des contraintes salariales et JIFF est commun.
+Choisis ou crée ton club. Dans **Début de carrière**, déplie **Jouer à deux sur cet ordinateur**, active le mode, puis indique le second manager et son club. Chaque manager conserve son équipe au fil des saisons. Les licenciements et les mandats nationaux sont désactivés dans cette partie. Le réglage des contraintes salariales et JIFF est commun.
 
 Prépare ta feuille et valide ton tour. Un écran de transition masque ton bureau quand tu passes la main. Les deux managers ont chacun leur boîte de réception, leurs favoris, leur recrutement et leurs finances. Ils partagent une sauvegarde locale. Lors d’un face-à-face, les deux XV sont révélés après la deuxième validation. Les matchs se jouent en simulation avec les consignes enregistrées. Les clubs ne peuvent pas se prendre directement des joueurs sous contrat.
 
@@ -80,7 +80,7 @@ Un **finisseur** travaille sa vitesse, ses appuis et son sang-froid. Les trois a
 
 ## Utiliser un joueur polyvalent
 
-Les postes secondaires sont simulés. Dans la partie de découverte, environ 82 % des joueurs sont monopostes. Certains profils sont définis individuellement et les autres sont attribués de façon stable selon le joueur et son poste. Les nouveaux espoirs peuvent aussi être polyvalents.
+Les postes secondaires sont simulés. Dans les effectifs de départ, environ 82 % des joueurs sont monopostes. Certains profils sont définis individuellement et les autres sont attribués de façon stable selon le joueur et son poste. Les nouveaux espoirs peuvent aussi être polyvalents.
 
 - Pour chercher un arrière qui couvre le 10, ouvre **Recrutement → Transferts**, choisis **Demi d’ouverture** puis **Polyvalents**. Les missions de recrutement tiennent aussi compte des postes secondaires. Pour les jeunes, le profil de détection **Polyvalent** cible directement ces joueurs.
 - En **Composition**, un joueur peut porter tous les maillots qu’il maîtrise sans pénalité de placement. Par exemple, [Thomas Ramos couvre le 15 et le 10](docs/poste-secondaire.png). Les rotations et l’adjoint tiennent compte de ces possibilités. La première ligne requiert trois remplaçants distincts.
@@ -179,11 +179,13 @@ Le jeu enregistre automatiquement ta progression dans le navigateur. Dans **Plus
 
 ## Choisir ton équipe
 
-À la première ouverture sans sauvegarde, tu diriges Toulouse avant la réception de Bordeaux Bègles. Pour commencer en juillet 2026, choisis **Plus → Nouvelle carrière**.
+À la première ouverture, choisis une des deux grandes cartes ou utilise **Importer une carrière** pour charger un fichier JSON. Les nouvelles parties commencent en juillet 2026.
 
-- **En club**, choisis parmi 117 équipes de Top 14, Pro D2, Nationale, Nationale 2, Premiership, United Rugby Championship, Super Rugby Pacific et Japan Rugby League One.
-- **Pour créer ton club**, choisis la division, déplie **Créer mon club à la place d’une équipe**, saisis son nom et personnalise ses couleurs, son écusson, son stade et son budget. Clique ensuite sur le club à remplacer. Tu récupères son effectif, ses droits sportifs et son calendrier.
-- **En sélection**, choisis l’une des 24 nations dans Six Nations, Rugby Championship ou Ligue internationale. Ouvre **Sélection** pour convoquer ou écarter des joueurs et composer un groupe de 23 à 36 internationaux.
+Si tu as déjà une sauvegarde dans ce navigateur, le jeu la reprend automatiquement. **Plus → Nouvelle carrière** te ramène au choix des équipes. Tu peux revenir en arrière tant que tu n’as pas cliqué sur **Commencer**. Pour garder une copie de ta partie avant de la remplacer, clique sur **Exporter la partie actuelle**.
+
+- **Prendre une équipe déjà existante** te permet de rechercher ton club par nom, ville ou championnat. Tu peux choisir parmi 117 équipes de Top 14, Pro D2, Nationale, Nationale 2, Premiership, United Rugby Championship, Super Rugby Pacific et Japan Rugby League One.
+- **Créer sa propre équipe** te permet de personnaliser le nom, les couleurs, l’écusson, le stade et le budget de ton club. Le maillot change en direct. Choisis ensuite le championnat et le club à remplacer. Tu récupères son effectif, ses droits sportifs et son calendrier.
+- **Pour diriger une sélection**, ouvre la première carte et filtre sur **Toutes les sélections**. Choisis l’une des 24 nations dans Six Nations, Rugby Championship ou Ligue internationale. Ouvre **Sélection** pour convoquer ou écarter des joueurs et composer un groupe de 23 à 36 internationaux.
 
 **Pour cumuler les deux fonctions**, commence en club. Après au moins cinq rencontres de championnat, atteindre l’objectif de classement ou gagner au moins 55 % des matchs peut attirer une fédération. Consulte **Plus → Ma carrière** et accepte une offre de sélection. Le bouton **Passer à…** permet de changer de banc. Si les deux équipes jouent la même semaine, l’adjoint prend en charge celle que tu laisses inactive.
 
@@ -238,5 +240,7 @@ Depuis le dossier `RugbyManager`, avec Python 3 et une version récente de Node.
 python3 tools/build.py
 node --test --test-concurrency=2 tests/*.test.js
 ```
+
+Pour tester aussi les écrans de démarrage, lance `python3 tests/accueil.py` avec Playwright pour Python et Chromium installés. Ce test utilise un navigateur isolé et ne modifie pas tes sauvegardes.
 
 Les blasons et l’illustration du stade sont des créations originales. Les icônes proviennent de [Lucide](assets/lucide-LICENSE.txt). Les polices [Inter](assets/inter-OFL.txt) et [Barlow Condensed](assets/barlowcondensed-OFL.txt) sont intégrées sous licence SIL Open Font License.

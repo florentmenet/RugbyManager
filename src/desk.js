@@ -2,16 +2,23 @@ const Desk=(()=>{
  const text=(id,ph,max=32)=>`<input id="${id}" placeholder="${ph}" maxlength="${max}">`;
  const clean=(id)=>$(id).value.replace(/[<>"\u0000]/g,'').trim();
  function custom(){
-   return `<details class="block createbox"><summary>Créer mon club à la place d’une équipe</summary>
-   <p>Saisissez les informations du nouveau club puis choisissez le club à remplacer dans la liste ci-dessous. Vous reprenez son effectif, ses droits sportifs et son calendrier.</p>
-   <div class="gridtwo">${field('Nom du club',text('customName','Ex. Rugby Club du Lac'))}${field('Ville',text('customCity','Annecy',18))}${field('Stade',text('customGround','Stade des Alpes'))}${field('Écusson · initiales',text('customTag','RCL',4))}${field('Couleur principale','<input type="color" id="customColor" value="#1565cb">')}${field('Couleur secondaire','<input type="color" id="customSecond" value="#ffcf44">')}${field('Motif de l’écusson',sel('customCrest',{'0c2':'Couronne','4m3':'Montagnes','6e4':'Aigle','5z0':'Éclair','2s5':'Voilier','1t1':'Forteresse','7l3':'Trident','3d2':'Diamants'},'0c2'))}${field('Budget initial en k€',moneyInput('customBudget',1800,100))}<div class="row" id="preview"></div></div></details>`;
+   return `<div class="gridtwo">
+     ${field('Nom du club',text('customName','Ex. Rugby Club du Lac'))}
+     ${field('Ville',text('customCity','Annecy',18))}
+     ${field('Stade',text('customGround','Stade des Alpes'))}
+     ${field('Budget initial en k€','<input type="number" step="1" id="customBudget" min="100" max="25000" value="1800" required>')}
+     ${field('Initiales',text('customTag','RCL',4))}
+     ${field('Motif de l’écusson',sel('customCrest',{'0c2':'Couronne','4m3':'Montagnes','6e4':'Aigle','5z0':'Éclair','2s5':'Voilier','1t1':'Forteresse','7l3':'Trident','3d2':'Diamants'},'4m3'))}
+     ${field('Couleur principale','<input type="color" id="customColor" value="#9d69f9">')}
+     ${field('Couleur secondaire','<input type="color" id="customSecond" value="#ffe498">')}
+   </div>`;
  }
  function customTeam(){
    const name=clean('#customName'),short=clean('#customCity')||name.slice(0,16),abbr=clean('#customTag').toUpperCase().replace(/[^A-Z0-9]/g,'')||initials(name)||'RC';
    return {name,short,abbr,crest:$('#customCrest').value,color:$('#customColor').value,second:$('#customSecond').value,stadium:clean('#customGround')||'Stade de '+short,custom:true};
  }
- function options(t){
-   return {manager:clean('#manager')||'Alex Martin',strict:$('#strict').checked,dismiss:$('#dismiss').checked,age:clamp(+$('#managerAge').value,18,85),nat:$('#managerNat').value,custom:!t.national&&clean('#customName')?customTeam():null,budget:clamp(Math.round(+$('#customBudget').value),100,25000)};
+ function options(){
+   return {manager:clean('#manager')||'Alex Martin',strict:$('#strict').checked,dismiss:$('#dismiss').checked,age:clamp(+$('#managerAge').value,18,85),nat:$('#managerNat').value,custom:$('#customName')?customTeam():null,budget:$('#customBudget')?.valueAsNumber};
  }
  function start(v){
    const game=Sim.create(v.id,v.manager,Date.now()>>>0);

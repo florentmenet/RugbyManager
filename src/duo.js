@@ -92,7 +92,7 @@ const Duo=(()=>{
      <label class="row"><input class="renew" type="checkbox" id="duo-enable">Activer le jeu à deux clubs</label>
      <div class="gridtwo">${field('Second manager','<input id="duo-name" maxlength="28" value="Camille Dubois">')}
      ${field('Son club',sel('duo-club',Object.fromEntries(list.map(t=>[t.id,t.name+' · '+LEAGUES[t.league]])),'union-bordeaux-begles'))}</div>
-     <p>Choisissez ensuite un autre club pour le premier manager. Vous gardez vos deux clubs au fil des saisons. Les matchs sont simulés avec vos consignes. Licenciement et sélection sont désactivés dans ce mode.</p></details>`;
+     <p>Les deux managers doivent diriger des clubs différents. Vous gardez vos deux clubs au fil des saisons. Les matchs sont simulés avec vos consignes. Licenciement et sélection sont désactivés dans ce mode.</p></details>`;
  }
  function options(t){
    if(!$('#duo-enable').checked)return null;
