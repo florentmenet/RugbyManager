@@ -1,4 +1,4 @@
-# Rugby Manager · Version 3.2
+# Rugby Manager · Version 3.3
 
 Dirige un club ou une sélection de rugby à XV, construis ton effectif et dispute autant de saisons que tu veux. Tu peux aussi cumuler les deux fonctions en cours de carrière.
 
@@ -9,6 +9,30 @@ Pour jouer hors ligne, ouvre le fichier téléchargé `RugbyManager.html` dans u
 ![Nouvelle carrière, du choix d’une équipe existante à la création de ton propre club](docs/accueil-carriere.png)
 
 [Tableau de bord](docs/tableau-de-bord.png) · [Équipe](docs/equipe.png) · [Composition](docs/composition.png) · [Entraînement](docs/entrainement.png) · [Profils remarqués](docs/generations.png)
+
+## Nouveautés de la version 3.3
+
+### Anticiper les départs et trouver un renfort
+
+Dans **Recrutement → Plan d’effectif**, choisis un poste pour voir qui peut jouer aujourd’hui et qui sera encore sous contrat les deux saisons suivantes. Le tableau tient compte du banc, des retraites, des clauses de descente et des précontrats pour la division visée. Chaque polyvalent ne compte qu’une fois par colonne.
+
+À Nantes, par exemple, les deux talonneurs arrivent en fin de contrat dès le premier été. Tu peux les prolonger, promouvoir un jeune ou chercher une recrue sur le même écran. **Préparer juillet** conserve le poste et la division que tu as choisis. Pour un renfort immédiat, filtre les joueurs libres, les prêts, les JIFF ou les 23 ans et moins. **Sans découvert prévu** écarte les opérations qui laisseraient la trésorerie dans le rouge, même si le club respecte son plafond salarial.
+
+![Plan d’effectif à Nantes et pistes pour le poste de talonneur](docs/plan-effectif.png)
+
+### Vérifier le budget avant de signer
+
+Clique sur le **solde de juin** d’une piste pour comparer ta trésorerie mois par mois avec et sans cette recrue. Dans **Club → Finances → Simuler un recrutement**, tu peux aussi choisir un favori ou saisir tes propres montants. Ces essais n’envoient aucune offre. Les projections tiennent compte des matchs déjà programmés et de la réserve disponible. L’affluence, les résultats et les futures dépenses peuvent modifier le solde réel.
+
+Le jeu indique aussi l’effet d’une prolongation, d’un prêt ou d’une promotion du centre. Si tu as demandé une avance TV, tu peux vérifier la retenue sur la dotation du prochain mois de juillet.
+
+### Choisir quand contester les rucks
+
+Dans **Équipe → Tactiques**, consulte les pénalités et les ballons récupérés sur tes trois derniers matchs. **Limiter les fautes** réduit le risque de pénalité et laisse plus de temps à l’attaque adverse. **Gratter plus** favorise les récupérations au risque d’être davantage sanctionné. **Équilibre** reste le réglage par défaut. En direct, change la consigne pour le match en cours sans modifier celle du club.
+
+### Gérer les jeunes et les contrats
+
+Dans **Recrutement → Détection**, repère les dossiers urgents et trie les rapports par échéance, niveau ou potentiel estimé. Tu peux confirmer ou annuler un refus. Dans **Équipe → Effectif → Fin de contrat**, les prolongations groupées se limitent aux joueurs correspondant à tes filtres, toutes pages confondues. Tu peux ajuster la sélection avant de valider.
 
 ## Nouveautés de la version 3.2
 
@@ -164,8 +188,10 @@ Le plafond salarial gagne chaque saison une marge égale à **6 % du plafond de 
 **Tu viens de perdre la finale de Pro D2 dans la version 1 ?** Exporte ta sauvegarde avant de passer à la saison suivante. La version 2 rétablit le barrage manquant si la carrière est encore dans la saison de la finale. Elle ne modifie pas les saisons déjà archivées.
 
 1. Dans l’ancien jeu, clique sur la disquette puis sur **Exporter la carrière (.json)**. Garde ce fichier comme copie de secours.
-2. Ouvre la version 3.2, clique sur la disquette puis sur **Importer une carrière**. Choisis ton fichier et vérifie le club et la saison avant de confirmer.
+2. Ouvre la version 3.3, clique sur la disquette puis sur **Importer une carrière**. Choisis ton fichier et vérifie le club et la saison avant de confirmer.
 3. Consulte **Calendrier** pour retrouver ton prochain match. La saison importée conserve son calendrier, avec le barrage éventuel. Les nouvelles divisions et coupes arrivent au changement de saison.
+
+Une sauvegarde **3.2** est compatible avec la version **3.3**. Si tu joues en ligne sur le même navigateur et le même appareil, la carrière enregistrée localement reprend à l’ouverture du jeu.
 
 Une sauvegarde **3.1** reste jouable en solo. Les rapports et les archives de rivalité commencent à la reprise. Le mode à deux nécessite une nouvelle carrière.
 
@@ -241,6 +267,6 @@ python3 tools/build.py
 node --test --test-concurrency=2 tests/*.test.js
 ```
 
-Pour tester aussi les écrans de démarrage, lance `python3 tests/accueil.py` avec Playwright pour Python et Chromium installés. Ce test utilise un navigateur isolé et ne modifie pas tes sauvegardes.
+Avec Playwright pour Python et Chromium installés, lance `python3 tests/accueil.py` pour les écrans de démarrage et `python3 tests/gestion.py` pour le recrutement, les finances et les consignes en match. Ces tests utilisent des navigateurs isolés et ne modifient pas tes sauvegardes.
 
 Les blasons et l’illustration du stade sont des créations originales. Les icônes proviennent de [Lucide](assets/lucide-LICENSE.txt). Les polices [Inter](assets/inter-OFL.txt) et [Barlow Condensed](assets/barlowcondensed-OFL.txt) sont intégrées sous licence SIL Open Font License.

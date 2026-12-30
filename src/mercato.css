@@ -24,3 +24,5 @@
  .mc-impact b{font-size:12px}
  .mc-offer .btn{padding-inline:9px}
 }
+.mc-impact .mc-alert{grid-column:1/-1;font-size:12px}
+#mc-loan{margin-top:12px}

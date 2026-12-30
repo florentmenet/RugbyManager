@@ -22,12 +22,31 @@ const Youth=(()=>{
        <div class="modalfoot row wrap">${btn('close','Fermer')}${navBtn('finance','Consulter le budget','wallet')}</div>`);
      return;
    }
+   const plan=Finance.forecast(s,{wage:p.wage});
    confirmBox('Promotion au groupe professionnel',body+`
-     <p>Après signature, votre marge salariale sera de ${cash(after)} par an. Une place se libérera au centre.</p>`,
+     <p>Après signature, votre marge salariale sera de ${cash(after)} par an. Une place se libérera au centre.</p>
+     <p>Solde estimé en juin après promotion · ${cash(plan.balance)}. ${Finance.warning(plan)}</p>`,
      'academy-promote-confirm',p.id,'Signer le contrat');
  }
  function action(act,{id}){
    if(Releve.action(act,id))return true;
+   if(['yu-wait','yu-sign','yu-drop','yu-drop-confirm'].includes(act)){
+     const q=s.prospects.find(x=>x.p.id===id);
+     if(!q){closeModal();toast('Ce dossier est clos.');return true}
+     if(act==='yu-wait'){
+       q.keep=!q.keep;
+       finish(q.keep?'Observation renforcée.':'Suivi standard rétabli.');
+     }else if(act==='yu-drop'){
+       confirmBox('Refuser cette candidature ?',`<h2>${esc(q.p.name)}</h2>
+         <p>${Positions.label(q.p)} · ${q.p.age} ans · ${COUNTRY[q.p.nat]}</p>
+         <p>Le refus ferme définitivement ce dossier. Vous pouvez encore décider d’ici le ${deadline(q)}.</p>`,
+         'yu-drop-confirm',id,'Confirmer le refus');
+     }else{
+       const take=act==='yu-sign';
+       operation(accept(s,id,take),take?'Le joueur rejoint le centre.':'Candidature refusée.');
+     }
+     return true;
+   }
    if(!['promote','release','academy-promote-confirm','academy-release-confirm'].includes(act))return false;
    const p=s.academy.find(player=>player.id===id);
    if(!p||nat()){
@@ -194,7 +213,7 @@ const Youth=(()=>{
      </table>
      ${missing?'<small>Estimation précédente indisponible pour ce dossier.</small>':''}
      <p>${esc(q.scout)} · ${q.samples} observation${q.samples>1?'s':''}</p>
-     <p class="${left<=3?'negative':''}">Clôture le ${deadline(q)} · ${urgency}</p>
+     <p class="${left<=4?'negative':''}">Clôture le ${deadline(q)} · ${urgency}</p>
      <div class="row wrap">
        ${btn('yu-sign','Inviter au centre','check','primary',p.id)}
        ${btn('yu-wait',q.keep?'Sous surveillance':'Observer','eye',q.keep?'mint':'',p.id)}
@@ -202,14 +221,54 @@ const Youth=(()=>{
      </div>
    </section>`;
  }
+ function shortlist(){
+   const {yuPosition:pos,yuScope:scope,yuOrder:order}=filter;
+   const list=s.prospects.filter(q=>{
+     if(pos&&!Positions.canPlay(q.p,pos))return false;
+     if(scope==='urgent')return q.until-stamp(s)<=4;
+     if(scope==='watch')return q.keep;
+     if(scope==='local')return q.local;
+     if(scope==='u20')return q.worldU20;
+     return true;
+   }).reverse();
+   // Le classement repose sur les seules fourchettes visibles dans le rapport.
+   const estimated=order==='level'||order==='potential';
+   const midpoint=q=>{
+     const [lo,hi]=limits(q,order==='potential');
+     return (lo+hi)/2;
+   };
+   if(estimated)list.sort((a,b)=>midpoint(b)-midpoint(a));
+   else if(order==='due')list.sort((a,b)=>a.until-b.until);
+   else list.sort((a,b)=>Number(!!b.keep)-Number(!!a.keep));
+   return `<small role="status">${list.length} sur ${s.prospects.length} dossier${s.prospects.length>1?'s':''}${estimated?' · Tri selon le milieu de la fourchette du staff.':''}</small>
+     ${list.length?`<div class="gridtwo">${list.map(dossier).join('')}</div>`:empty('Aucun dossier ne correspond aux filtres.')}`;
+ }
+ function change(el){
+   if(!['yuPosition','yuScope','yuOrder'].includes(el.id))return false;
+   filter[el.id]=el.value;
+   $('#yuResults').innerHTML=shortlist();
+   return true;
+ }
+ function prospects(){
+   if(!s.prospects.length)return empty('Aucun dossier ouvert. Lancez une mission jeunesse dans Staff.');
+   const room=Math.max(0,Finance.academyLimit(s)-s.academy.length);
+   return `<section class="panel pad">
+     <div class="row wrap between"><h2>Candidatures</h2>${navBtn('academy',room?room+' place'+(room>1?'s':'')+' au centre':'Centre complet','graduation-cap')}</div>
+     <div class="yu-filters">
+       ${field('Poste',sel('yuPosition',{'':'Tous les postes',...POS},filter.yuPosition,'Poste recherché'))}
+       ${field('Dossiers',sel('yuScope',{'':'Tous les dossiers',urgent:'Clôture sous 4 semaines',watch:'Sous surveillance',local:'Candidatures locales',u20:'Mondial U20'},filter.yuScope,'Dossiers à afficher'))}
+       ${field('Trier par',sel('yuOrder',{'':'Priorité au suivi',due:'Clôture la plus proche',level:'Meilleur niveau estimé',potential:'Meilleur potentiel estimé'},filter.yuOrder,'Ordre des dossiers'))}
+       ${btn('reset','Effacer les filtres','rotate-ccw','plain')}
+     </div>
+   </section><div class="stack" id="yuResults">${shortlist()}</div>`;
+ }
  function view(){
    const active=s.jobs.filter(j=>j.youth&&!j.worldU20);
    return `<div class="stack"><section class="panel pad"><div class="row between wrap"><h2>Centre de détection</h2>${navBtn('staff','Envoyer un recruteur','user-search','primary')}</div>
    <p>Un rapport toutes les quatre semaines. Garder un dossier ouvert affine l’estimation jusqu’à la fin de la mission. « Observer » donne la priorité au dossier, double les observations et réduit le risque de signature ailleurs. Les candidatures locales de juillet restent disponibles seize semaines.</p>
    ${active.map(j=>`<div class="block"><div class="row between"><b>${esc(s.scouts.find(a=>a.id===j.staff)?.name)} · ${COUNTRY[j.nat]||COUNTRY[team().nat]}</b>${tag((j.progress||0)+' / '+j.months+' mois')}</div>${bar(100*(j.progress||0)/j.months)}<small>${profiles[j.profile]} · Prochain rapport dans ${j.remaining} sem.</small></div>`).join('')}</section>
    ${Releve.u20()}
-   <div class="gridtwo">${s.prospects.slice().reverse().sort((a,b)=>Number(!!b.keep)-Number(!!a.keep)).map(dossier).join('')}</div>
-   ${!s.prospects.length?empty('Aucun dossier ouvert. Lancez une mission jeunesse dans Staff.') :''}
+   ${prospects()}
    <section class="panel">${headline('Archives des rapports',navBtn('academy','Mon centre'))}${s.ylog.map(r=>`<div class="ph border row between"><span>${when(r.when%52+1,'date',Math.floor(r.when/52))} · ${esc(r.scout)} · ${r.month}/${r.total}</span><b>${r.n} ${r.n>1?'nouveaux':'nouveau'} · ${r.seen} suivi${r.seen>1?'s':''}</b></div>`).join('')}</section></div>`;
  }
  function espoirs(){
@@ -219,5 +278,5 @@ const Youth=(()=>{
    <section class="panel">${headline('Meilleurs espoirs',more('academy','Centre'))}<div class="scroll"><table><tr><th>Joueur</th><th>MJ</th><th>Essais</th><th>Pts</th></tr>${s.academy.slice().sort((a,b)=>(b.espoir?.points||0)-(a.espoir?.points||0)).map(p=>`<tr data-act="player" data-id="${p.id}"><td>${esc(p.name)}</td><td>${p.espoir?.games||0}</td><td>${p.espoir?.tries||0}</td><td>${p.espoir?.points||0}</td></tr>`).join('')}</table></div></section></div>
    <section class="panel">${headline('Rencontres')}${y.played.map((games,i)=>games.filter(g=>i>=14||[g.a,g.b].includes(s.id)).map(g=>`<div class="row between ph border"><small>${i===15?'Finale':i===14?'Demi-finale':'J'+(i+1)}</small><b>${esc(club(g.a).short)}　${g.scores.join(' – ')}　${esc(club(g.b).short)}</b></div>`).join('')).reverse().join('')}</section></div>`;
  }
- return {init,seasonStart,tick,round,month,accept,profiles,view,espoirs,buttons,action,deadline};
+ return {init,seasonStart,tick,round,month,accept,profiles,view,espoirs,buttons,action,change,deadline};
 })();

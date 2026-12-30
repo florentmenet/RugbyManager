@@ -1,0 +1,111 @@
+/* Plan d’effectif */
+.ef-plan{--g:clamp(15px,1.5vw,25px);--note:#c7c3e1;--warm:#ffca81}
+.ef-grid{display:grid;grid-template-columns: minmax(0, .98fr) minmax(0,1.08fr);gap:var(--gap);align-items:start}
+.ef-plan .panel{min-width:0;border-radius:18px}
+.ef-plan :is(small,summary){font-size:12px}
+.ef-plan summary{color:var(--brand);cursor:pointer;font-weight:600}
+.ef-plan p{color:var(--note);font-size:13px;margin:9px 0}
+.ef-plan .btn{min-height:34px}
+.ef-plan h2{font-size:19px}
+.ef-plan button[data-act=player]{min-width:0;overflow-wrap:anywhere}
+.ef-plan button[data-act=player]:hover b{color:var(--brand)}
+.ef-plan .rating{font-size:15px;min-width:36px;padding:7px;min-height:34px;border-radius:10px}
+.ef-board{padding:var(--g)}
+.ef-board label{color:var(--note)}
+.ef-board select,.ef-controls :is(input,select){background-color:#17132f;border-color:#afa5eb47}
+.ef-line{display:grid;gap:6px;grid-template-columns:minmax(0,2fr) repeat(4,minmax(0,1fr));align-items:center;text-align:center;padding:6px 12px;width:100%;border-radius:8px;min-height:40px;font-size:13px}
+.ef-line>:first-child{text-align:left}
+.ef-line>:nth-child(2){color:var(--note)}
+.ef-head{font-size:12px;color:var(--note);font-weight:550;margin-top:8px}
+.ef-line:not(.ef-head):hover{background:#ffffff09}
+.ef-line[aria-pressed=true],.ef-line[aria-pressed=true]:hover{background:linear-gradient(100deg,#74fbe42e,#8f79d128);box-shadow:inset 3px 0 var(--brand)}
+.ef-line[aria-pressed=true] b{color:var(--brand)}
+.ef-count{min-width:34px;padding:4px 9px;border-radius:7px;justify-self:center;font-weight:680;background:#3debb01a;color:#90f6d5}
+.ef-count.ef-level{color:var(--warm);background:#ffbc5d19}
+.ef-count.ef-short{color:#ffa7b7;background:#f659841f}
+.ef-legend{justify-content:flex-end;color:var(--note);font-size:12px;border-top:1px solid var(--line);margin:10px 0 12px;padding-top:12px;gap:14px}
+.ef-legend span{margin-right:auto}.ef-legend b{font-weight:550;color:var(--warm)}.ef-legend b+b{color:#ffa7b7}
+.ef-banner{background:repeating-linear-gradient(117deg,#fbd7ff08 0 6px,transparent 6px 42px),radial-gradient(ellipse at 91% 100%,#3b7498c7,transparent 64%),linear-gradient(135deg,#3b2869,#5b4392);padding:var(--g)}
+.ef-banner>.row>span{font-weight:700;font-size:13px;letter-spacing:.04em;text-transform:uppercase}
+.ef-banner h2{font:700 clamp(25px,2.1vw,36px)/1.07 Barlow;margin:16px 0 8px;letter-spacing:0}
+.ef-banner>span{font-size:13px;color:#eeecff}
+.ef-players{padding:0 var(--g) var(--g)}
+.ef-players h3{margin:19px 0 7px;font-size:14px;font-weight:620;color:var(--note)}
+.ef-member{min-height:58px;padding:9px 0;border-top:1px solid var(--line)}
+.ef-member:first-of-type{border:0}
+.ef-member>span{max-width:35%;font-size:12px;color:var(--note);text-align:right}
+.ef-member .btn{padding:5px 10px;font-size:12px}
+.ef-players summary{padding:7px 0}
+.ef-shop,.ef-future{padding:var(--g)}
+#ef-detail,#ef-shop{scroll-margin:12px}
+.ef-shop>div:first-child h2{font-size:20px}
+.ef-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1.15fr)) repeat(2,minmax(0,.92fr));gap:12px;align-items:end;margin:15px 0}
+.ef-more{gap:16px}
+.ef-more .icon{margin-left:auto}
+.ef-more .row{font-weight:550;cursor:pointer;gap:6px;font-size:12px}
+.ef-more input{min-height:17px;width:17px;accent-color:var(--brand);margin:0}
+.ef-controls input::placeholder{color:#afa7cf}
+.ef-targets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;margin:18px 0}
+.ef-target{min-width:0;display:flex;flex-direction:column;justify-content:space-between;gap:11px;padding:16px;background:linear-gradient(130deg,#50407963,#161231a8);border:1px solid var(--line);border-radius:14px}
+.ef-target button[data-act=player] b{font-size:15px;line-height:1.28}
+.ef-target .row>span:nth-child(2):not(.stretch){min-width:0}
+.ef-target>.row:nth-of-type(2){padding:12px 0;border-block:1px solid var(--line)}
+.ef-target>.row:nth-of-type(2) b{font-size:17px}
+.ef-target .btn{flex:1}
+.ef-june{display:flex;align-items:center;gap:7px;min-height:32px;text-align:left;font-size:12px;padding:4px 0}
+.ef-june:not(.negative){color:var(--brand)}
+@media(min-width:881px){
+ @supports(grid-template-rows:subgrid){
+  .ef-target{display:grid;grid-template-rows:subgrid;grid-row:span 6;grid-template-columns:minmax(0,1fr)}
+ }
+}
+.ef-june svg{flex-shrink:0}
+.ef-june svg:last-child{margin-left:auto}
+.ef-june:hover,.ef-june:focus-visible{text-decoration:underline}
+.ef-none{display:flex;align-items:center;gap:15px;padding:22px 4px;flex-wrap:wrap}
+.ef-none>svg{color:var(--accent)}
+.ef-future{font-size:14px}
+.ef-future small{margin-top:5px}
+@media(max-width:1140px){
+ .ef-controls{grid-template-columns:repeat(5,minmax(0,1fr))}
+ .ef-line{padding:6px;font-size:12px}
+ .ef-member{gap:7px}
+}
+@media(max-width:880px){
+ .ef-grid,.ef-targets{grid-template-columns:minmax(0,1fr)}
+ .ef-controls{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .ef-controls .field:nth-child(3){grid-column:span 2}
+ .ef-target{display:grid;grid-template-columns:1fr 1fr;gap:10px 18px;align-items:center}
+ .ef-target>.row:first-child{grid-column:1/3}
+ .ef-target>.row:nth-of-type(2){grid-column:1;grid-row:3/5}
+ .ef-june{grid-area:3/2}
+ .ef-targets{gap:14px}
+ .ef-member{gap:12px}
+}
+@media(max-width:550px){
+ .ef-plan{--g:13px}
+ .ef-plan h2{font-size:17px}
+ .ef-board label{font-size:12px;gap:6px}
+ .ef-board label select{padding-inline:6px;max-width:135px}
+ .ef-line{grid-template-columns:minmax(0,2.25fr) repeat(4,minmax(0,1fr));gap:3px;padding:5px;min-height:40px}
+ .ef-line b{font-size:12px}
+ .ef-head{font-size:10px}
+ .ef-count{padding:4px;min-width:27px}
+ .ef-banner h2{font-size:25px}
+ .ef-banner .btn{font-size:12px;padding-inline:8px}
+ .ef-member{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px}
+ .ef-member .btn{grid-column:2;grid-row:1/3;min-height:38px}
+ .ef-member>span{grid-column:1;max-width:none;text-align:left;padding-left:46px;color:#cdc1fb}
+ .ef-controls{gap:10px}
+ .ef-more{gap:10px}
+ .ef-controls .field{font-size:11px}
+ .ef-target{display:flex;align-items:stretch}
+ .ef-shop>div:first-child h2{font-size:17px}
+}
+@media(max-width:360px){
+ .ef-head{font-size:9px}
+ .ef-legend{gap:8px;font-size:11px}
+ .ef-target .pill{font-size:11px}
+ .ef-controls .field{font-size:10px}
+ .ef-controls select{font-size:12px;padding-inline:5px}
+}

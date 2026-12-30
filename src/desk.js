@@ -69,12 +69,6 @@ const Desk=(()=>{
    return `<section class="panel">${headline('Joueurs reconvertis')}<p class="padtext">Un ancien peut rejoindre le recrutement ou prendre la direction du centre.</p>${s.alumni.map(a=>`<div class="row wrap between ph border"><b>${esc(a.name)} · ${stars(a.quality)}</b><div class="row wrap">${btn('office-scout','Recruteur','','',a.id)}${btn('office-director','Formation','','',a.id)}</div></div>`).join('')}</section>`;
  }
  function action(act,id){
-   if(act.startsWith('yu-')){
-     const q=s.prospects.find(x=>x.p.id===id);
-     if(act==='yu-wait'){q.keep=!q.keep;finish(q.keep?'Observation renforcée.':'Suivi standard rétabli.')}
-     else operation(Youth.accept(s,id,act==='yu-sign'),act==='yu-sign'?'Le joueur rejoint le centre.':'Piste abandonnée.');
-     return true;
-   }
    if(!act.startsWith('office-'))return false;
    const c=s.coach,o=c.offers.find(x=>x.id===id);
    switch(act){

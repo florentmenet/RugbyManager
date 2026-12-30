@@ -137,6 +137,17 @@ const Lineup = (() => {
       </div>
     </details>`;
   }
+  function disciplinePanel(){
+    const strategy=Sport.strategy(s,s.id),current=MatchPlan.discipline(strategy);
+    const {games,penalties,turnovers}=MatchPlan.disciplineRecord(s);
+    return `<div class="lu-discipline">
+      <div class="row wrap between"><b>Discipline dans les rucks</b>
+      ${games?`<small>${games===1?'Dernier match':games+' derniers matchs'} · Pénalités concédées <b>${penalties}</b> · Ballons récupérés <b>${turnovers}</b></small>`:''}</div>
+      <div role="group" aria-label="Discipline dans les rucks" class="lu-speeds">${Object.entries(MatchPlan.disciplines).map(([v,label])=>
+        `<button type="button" data-act="lu-discipline" data-id="${v}" aria-pressed="${v===current}">${label}</button>`).join('')}</div>
+      <small aria-live="polite">${MatchPlan.disciplineTip(strategy,s.intensity)}</small>
+    </div>`;
+  }
   let showExtra=false;
   function tactics() {
     const xv=s.line.slice(0,15).map(id=>s.players[id]);
@@ -150,6 +161,7 @@ const Lineup = (() => {
         `<button type="button" data-act="lu-intensity" data-value="${key}" aria-pressed="${s.intensity===key}" title="${({low:'Économisez vos forces et limitez les fautes.',normal:'Rythme et dépense physique standards.',high:'Plus de rythme, de fatigue et de fautes.'})[key]}">${text}</button>`).join('')}</div>
       </div>
 
+      ${disciplinePanel()}
       <div class="lu-roles">${control('Capitaine','captain',names)}${control('Buteur','kicker',names)}</div>
       ${strategyControls(xv)}${Direct.workshop()}
       <div class="row wrap">${navBtn('lineup','Composition','shirt','primary')}${navBtn('tactics','Entraînement','dumbbell')}</div>
@@ -488,6 +500,9 @@ const Lineup = (() => {
       case 'lu-auto':
         remember();Sim.plan(s,true);Sport.arrange(s);selected=query='';update(true,true);
         toast('Composition optimisée selon les postes, la condition et la forme.');break;
+      case 'lu-discipline':
+        if(MatchPlan.setDiscipline(s,d.id))update(true);
+        break;
       case 'lu-intensity':
         if(Object.hasOwn(INTENSITY,d.value)){s.intensity=d.value;update(true);}
         break;

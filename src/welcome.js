@@ -21,7 +21,7 @@ const Welcome=(()=>{
  function screen(title,content,mode='menu'){
    closeModal();
    menu=false;
-   document.title=title+' · Rugby Manager 3.2';
+   document.title=title+' · Rugby Manager 3.3';
    const nav=mode==='menu'?(s?btn('wc-resume','Retour à ma carrière','arrow-left'):btn('import','Importer une carrière','upload')):btn('wc-back','Retour','arrow-left');
    $('#app').innerHTML=`<main id="welcome" class="wc-${mode}">
      <div class="wc-top row between">

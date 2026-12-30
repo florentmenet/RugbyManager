@@ -281,6 +281,12 @@ const Live = (() => {
         <div class="lv-mini">Plan de jeu</div>
         <div class="lv-plans">${Object.entries(PLANS).map(([v,name])=>`<button class="lv-chip ${v===t.tactic?'lv-active':''}" data-act="live-plan" data-v="${v}" aria-pressed="${v===t.tactic}">${name}</button>`).join('')}</div>
         <p>${hints[t.tactic]}</p>
+        <div class="lv-mini">Discipline dans les rucks</div>
+        <div class="lv-intensity" role="group" aria-label="Discipline dans les rucks">${Object.entries(MatchPlan.disciplines).map(([v,name])=>{
+          const active=MatchPlan.discipline(t.strategy)===v;
+          return `<button class="lv-chip ${active?'lv-active':''}" data-act="live-discipline" data-v="${v}" aria-pressed="${active}">${name}</button>`;
+        }).join('')}</div>
+        <p>Pénalités concédées · ${m.stats.penalties[side(m)]}<br>Ballons récupérés · ${m.stats.turnovers[side(m)]}<br>${MatchPlan.disciplineTip(t.strategy,t.intensity)}</p>
         ${Direct.tactics(t)}
         <div class="lv-mini">Intensité</div>
         <div class="lv-intensity">${Object.entries(INTENSITY).map(([v,name])=>`<button class="lv-chip ${v===t.intensity?'lv-active':''}" data-act="live-intensity" data-v="${v}" aria-pressed="${v===t.intensity}">${name}</button>`).join('')}</div>
@@ -373,6 +379,11 @@ const Live = (() => {
       case 'live-play':if(timer===null)play(m);else stop();break;
       case 'live-speed':speed=speed===4?1:speed*2;if(timer!==null)play(m);break;
       case 'live-finish':stop();Match.auto(m,side(m));Match.finish(m);save();break;
+      case 'live-discipline':
+        if(Object.hasOwn(MatchPlan.disciplines,d.v)){
+          (t.strategy??={}).discipline=d.v;save();
+        }
+        break;
       case 'live-tactic':
         if(['defense','conquest','target'].includes(d.k)&&Object.hasOwn(Sport[d.k],d.v)){
           (t.strategy??={})[d.k]=d.v;save();

@@ -82,9 +82,9 @@ const Business=(()=>{
    const n=s.duo?p.neg?.duo?.[s.id]:p.neg;
    return n&&n.club===s.id&&n.source===p.club&&n.year===s.year&&n.end>day(s)?n:null;
  }
- function seller(s,p){
+ function seller(s,p,roster){
    if(!p.club||p.club===s.id)return {initial:0,floor:0,label:p.club?'Prolongation':'Joueur libre'};
-   const squad=Sim.pool(s,s.teams[p.club]),backups=squad.filter(v=>v!==p&&!v.injury&&v.pos===p.pos);
+   const squad=roster??Sim.pool(s,s.teams[p.club]),backups=squad.filter(v=>v!==p&&!v.injury&&v.pos===p.pos);
    const scarce=backups.length<KIT.filter(pos=>pos===p.pos).length;
    const essential=scarce||!backups.some(v=>v.rating>=p.rating-2);
    const expiring=p.contract===1,askingOut=p.exit||p.worry;
@@ -96,8 +96,8 @@ const Business=(()=>{
    const label=competition?'Offre concurrente':askingOut?'Départ souhaité':expiring?'Fin de contrat':scarce?'Peu de remplaçants':essential?'Joueur clé':'Sous contrat';
    return {floor,initial,label,competition};
  }
- function proposal(s,p,mode='initial'){
-   const req=needs(s,p),pref=profile(s,p),club=seller(s,p),renew=s.id===p.club;
+ function proposal(s,p,mode='initial',roster){
+   const req=needs(s,p),pref=profile(s,p),club=seller(s,p,roster),renew=s.id===p.club;
    const previous=negotiation(s,p);
    if(mode==='initial'&&previous)return {...previous.counter,fee:Math.max(previous.counter.fee,club.floor)};
    const role=renew?p.promise?.role||req.role:req.role;
@@ -192,13 +192,17 @@ const Business=(()=>{
    d.initial=old;d.request=ask;d.fee=lo;
    return '';
  }
+ function loanTerms(s,p,share=p.rating>=76?70:40){
+   const fee=Math.round(Sim.cost(p)*.065),pay=Math.ceil(p.wage*share/100);
+   const eligible=p.club&&p.club!==s.id&&p.age<=25&&p.season.minutes<=650&&!p.loan&&!Sim.team(s).national&&s.week<53;
+   const error=eligible?unavailable(s,p,true):'Le club ne veut pas prêter ce joueur.';
+   return {share,fee,pay,error};
+ }
  function loan(s,p,share,length,option){
-   if(!p.club||p.club===s.id||p.age>25||p.season.minutes>650||p.loan||Sim.team(s).national)return 'Le club ne veut pas prêter ce joueur.';
-   const err=unavailable(s,p,true);if(err)return err;
+   const {fee:price,pay:wage,error}=loanTerms(s,p,share);
+   if(error)return error;
    if(share<(p.rating>=76?70:40))return 'Le club réclame une part de salaire plus importante.';
-   const wage=Math.ceil(p.wage*share/100);
    if(Sim.wages(s)+wage>s.cap)return 'Plafond salarial dépassé.';
-   const price=Math.round(Sim.cost(p)*.065);
    if(Pricing.room(s)<price)return 'Budget de prêt insuffisant.';
    Economy.move(s,p,p.club,s.id,price);Pricing.move(s,p.club,s.id,price);
    Sim.cash(s,-price,'Prêt de '+p.name);
@@ -270,5 +274,5 @@ const Business=(()=>{
       c.start=day(s);c.games=0;
     }
  }
- return {managed,blocked,saleDelay,profile,salaryFloor,negotiation,seller,proposal,counterSale,interest,marketInterest,lower,limit,rep,needs,unavailable,refusal,sign,bid,loan,redeem,week,send,close,roles,day};
+ return {managed,blocked,saleDelay,profile,salaryFloor,negotiation,seller,proposal,counterSale,interest,marketInterest,lower,limit,rep,needs,unavailable,refusal,sign,bid,loanTerms,loan,redeem,week,send,close,roles,day};
 })();

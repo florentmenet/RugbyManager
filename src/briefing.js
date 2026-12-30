@@ -87,7 +87,14 @@ const Briefing=(()=>{
          const total=sum(key),lost=total-sum(key+'Won');
          if(total>=5&&lost/total>=.25&&note(key,'Sécuriser nos '+name,'Sur nos '+recent.length+' dernières rencontres, nous avons perdu '+lost+' de nos '+total+' '+name+'. '+hint,'tactics'))return;
        }
-       if(sum('penalties')>=recent.length*9&&note('discipline','Réduire les fautes',sum('penalties')+' pénalités concédées en '+recent.length+' rencontres. Essayez une intensité modérée et une défense glissée pour limiter les fautes.','strategie'))return;
+       if(sum('penalties')>=recent.length*9){
+         const strategy=Sport.strategy(s,s.id);
+         const hint=MatchPlan.discipline(strategy)!=='safe'?'Dans Tactiques, choisissez « Limiter les fautes » pour disputer moins de rucks. Vous récupérerez aussi moins de ballons.':
+           strategy.defense==='blitz'?'Vous contestez déjà peu de rucks. Dans les réglages de défense, remplacez la montée agressive par une défense glissée.':
+           s.intensity!=='low'?'Vous contestez déjà peu de rucks. Passez à une intensité modérée pour réduire encore le risque de faute.':
+           'Vos consignes sont déjà prudentes. Comparez la discipline des avants sur leurs fiches avant de composer le XV.';
+         if(note('discipline','Réduire les fautes',sum('penalties')+' pénalités concédées en '+recent.length+' rencontres. '+hint,'strategie'))return;
+       }
      }
    }
    if(club){
@@ -136,6 +143,9 @@ const Briefing=(()=>{
  function matches(m){
    return tab==='reports'?!!m.report:tab==='advice'?!!m.advice:tab==='unread'?!m.read:true;
  }
+ function disciplineAdvice(m){
+   return m.advice==='discipline'&&(m.owner===s.id||m.owner===s.alt?.id)&&m.year===s.year&&s.week-m.week<4;
+ }
  function open(m){
    m.read=true;
    const r=m.report,owner=m.owner,other=owner!==s.id,desk=other&&s.alt?.id===owner?{...s,...s.alt}:s;
@@ -152,10 +162,12 @@ const Briefing=(()=>{
        r.sections.map(([title,body])=>`<div class="bf-line"><b>${esc(title)}</b><p>${esc(body)}</p></div>`).join(''):'<p>'+esc(m.text)+'</p>';
    const nav=r?'strategie':m.link;
    const suggested={run:'Planifier les rotations',contracts:'Voir les fins de contrat',depth:'Chercher à ce poste'};
+   const discipline=disciplineAdvice(m)?(MatchPlan.discipline(Sport.strategy(s,owner))==='safe'?
+     tag('Limiter les fautes · activé','mint'):btn('bf-discipline','Limiter les fautes','shield-check','',m.id)):'';
    const links=(!r||active)?btn('bf-route',suggested[m.advice]||(nav==='strategie'?'Ajuster les tactiques':inboxTitle(nav)),'arrow-right','primary',m.id):'';
    const duel=m.alternative&&s.players[m.alternative]&&p&&s.id===owner&&[m.alternative,p.id].every(k=>mine(s.players[k])&&!s.players[k].injury);
    openModal(m.section,`<small>${when(m.week,'full',m.year)}</small><h2>${esc(m.title)}</h2>${notes}
-    <div class="row wrap block">${p?btn('player',esc(p.name),'user-round','',p.id):''}${links}
+    <div class="row wrap block">${p?btn('player',esc(p.name),'user-round','',p.id):''}${discipline}${links}
     ${duel?btn('bf-duel','Comparer les deux joueurs','users-round','',m.id):''}${active?btn('bf-study','Comparer les XV','users','',m.id):''}${active&&desk.tactic!==r.tactic?btn('bf-use','Adopter · '+PLANS[r.tactic],'check','',m.id):''}
     ${active&&!other&&!s.duo&&s.week===r.week?btn('continue','Jouer','play'):''}</div>`);
  }
@@ -168,11 +180,18 @@ const Briefing=(()=>{
    }
    const m=s.news.find(m=>m.id===+d.id);
    if(!m)return true;
+   if(act==='bf-discipline'&&!disciplineAdvice(m))return true;
    if(m.owner!==s.id&&m.owner===s.alt?.id)Office.swap(s);
+   if(act==='bf-discipline'){
+     MatchPlan.setDiscipline(s,'safe');finish('Limiter les fautes · consigne enregistrée pour '+Sim.team(s).short+'.');return true;
+   }
    if(act==='bf-duel'){
      go('lineup');Lineup.action('lu-duel',{id:m.focus,other:m.alternative});return true;
    }
    if(act==='bf-route'){
+     if(m.advice==='depth'&&m.position&&!nat()){
+       save();go('effectif',{'ef-pos':m.position});return true;
+     }
      save();go(m.report?'strategie':m.link);
      if(m.advice==='run')Lineup.action('lu-planner',{});
      if(m.advice==='contracts'){tab='end';render()}

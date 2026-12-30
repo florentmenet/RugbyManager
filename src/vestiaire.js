@@ -65,14 +65,14 @@ const featureArt=(t,d='')=>`<div class="artnumber">${t}${tiny(d)}</div>`;
  const labels={
    home:'Accueil',equipe:'Équipe',recrutement:'Recrutement',competitions:'Compétitions',club:'Club',plus:'Plus',
    inbox:'Messages',squad:'Effectif',lineup:'Composition',infirmerie:'Infirmerie',tactics:'Entraînement',individual:'Plans individuels',strategie:'Tactiques',staff:'Staff',vestiaire:'Vestiaire',
-   market:'Transferts',reports:'Supervision',deals:'Offres',youth:'Détection',academy:'Centre de formation',espoirs:'Espoirs',
+   market:'Transferts',effectif:'Plan d’effectif',reports:'Supervision',deals:'Offres',youth:'Détection',academy:'Centre de formation',espoirs:'Espoirs',
    calendar:'Calendrier',table:'Classement',resultats:'Résultats',cups:'Coupes et tournées',statistiques:'Statistiques',history:'Palmarès',
    board:'Direction',finance:'Finances',infrastructures:'Infrastructures',objectifs:'Objectifs',museum:'Musée',
    journal:'Actualités',career:'Ma carrière',archives:'Archives',commandes:'Commandes',settings:'Sauvegardes',new:'Nouvelle carrière'
  };
  const children=[
    ['inbox'],['squad','lineup','infirmerie','tactics','individual','strategie','staff','vestiaire'],
-   ['market','reports','deals','youth','academy','espoirs'],
+   ['market','effectif','reports','deals','youth','academy','espoirs'],
    ['calendar','table','resultats','cups','statistiques','history'],
    ['board','finance','infrastructures','objectifs','museum'],
    ['journal','career','archives','commandes']
@@ -141,7 +141,7 @@ const featureArt=(t,d='')=>`<div class="artnumber">${t}${tiny(d)}</div>`;
      nat()?card('squad','users','Liste des convoqués',featureArt(s.callups.length+' / 36'),'money'):
      card('deals','hand-coins',bids.length?'Offres en cours':'Suivre les négociations',featureArt(bids.length,bids.length?'Dossiers ouverts':'Aucune offre'),'money')
    )+smallCards(nat()?[['staff','user-search','Missions des recruteurs','aqua'],['infirmerie','heart-pulse','Condition physique','pink']]:
-    [['youth','user-search',status(s.prospects.length,'profil à étudier','profils à étudier'),'aqua'],['academy','graduation-cap',s.academy.length+' / '+Finance.academyLimit(s)+' places','pink'],['espoirs','medal',s.youth?.played?.length+' journées disputées','golden']]);
+    [['effectif','clipboard-list',EffectifUI.caption(),'blue'],['youth','user-search',status(s.prospects.length,'profil à étudier','profils à étudier'),'aqua'],['academy','graduation-cap',s.academy.length+' / '+Finance.academyLimit(s)+' places','pink'],['espoirs','medal',s.youth?.played?.length+' journées disputées','golden']]);
  }
  function competitions(){
    const games=Sim.fixtures(s),unplayed=games.filter(f=>!f.score),last=games.filter(f=>f.score).at(-1);
@@ -227,9 +227,9 @@ const featureArt=(t,d='')=>`<div class="artnumber">${t}${tiny(d)}</div>`;
    const hub=hubs[area(page)],main=Object.hasOwn(portals,page);
    const view=main?portals[page]:Object.hasOwn(extra,page)?extra[page]:Object.hasOwn(views,page)?views[page]:home;
    const name=title(page),back=action(hub,icon('arrow-left',17)+title(hub),'vm-back','Retour · '+title(hub));
-   const link=page==='lineup'?more('tactics','Entraînement'):page==='tactics'?more('individual','Plans individuels'):page==='individual'?more('tactics','Entraînement'):'';
+   const link=page==='squad'&&!nat()?navBtn('effectif','Plan d’effectif','clipboard-list'):page==='lineup'?more('tactics','Entraînement'):page==='tactics'?more('individual','Plans individuels'):page==='individual'?more('tactics','Entraînement'):'';
    const head=main?introduction():`<div class="vm-heading">${back}<h1>${name}</h1>${link}</div>`;
-   document.title=name+' · Rugby Manager 3.2';
+   document.title=name+' · Rugby Manager 3.3';
    return `<div class="vm">${mast()}<main class="vm-stage">${head}${Desk.dual()}<div class="${main?'portal':'vm-detail'}">${view()}</div></main>
      <footer class="vm-footer"><div><kbd>←</kbd><kbd>→</kbd> Rubriques <i></i> <kbd>↑</kbd><kbd>↓</kbd> Sélection <i></i> <kbd>↵</kbd> Ouvrir ${main?'':'<i></i><kbd>Échap</kbd> Retour'}</div>
      ${action('commandes',icon('circle-help',17)+'Commandes','vm-help')}</footer></div>`;

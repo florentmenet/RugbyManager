@@ -28,6 +28,10 @@
 
 .yu-actions {display:flex; align-items:center; gap:4px; flex-wrap:wrap}
 .yu-actions [data-act="release"] {color:var(--red)}
+.yu-filters {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)) auto; gap:12px; align-items:end; margin-top:14px}
+.yu-filters .field {min-width:0}
+@media(max-width:920px){.yu-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.yu-filters{grid-template-columns:1fr; gap:8px}.yu-filters .btn{justify-self:start}}
 .yu-dossier {display:flex; flex-direction:column}
 .yu-dossier > .row:last-child {margin-top:auto}
 .yu-dossier p + p {margin-top:0}

@@ -133,7 +133,7 @@ function playerRows(list,kind='squad',sortable=true){
  </tr>`}).join('')}</tbody></table></div>`;
 }
 const programs={auto:'Standard',growth:'Progression intensive',recovery:'Récupération'};
-function filtered(){
+function filteredPlayers(){
  const roster=page==='squad',academy=page==='academy',report=page==='reports';
  let list=roster?Sim.squad(s):academy?s.academy:nat()?Sim.pool(s):Sim.all(s);
  if(report)list=list.filter(p=>tab==='watch'?s.watch.includes(p.id):s.reports[p.id]);
@@ -151,22 +151,27 @@ function filtered(){
  if(filter.interest&&(page==='market'||report)&&!nat()){
    list=list.filter(p=>Business.marketInterest(s,p)===filter.interest);
  }
+ return list;
+}
+function filtered(){
+ const roster=page==='squad',academy=page==='academy',list=filteredPlayers();
  const vals=new Map(list.map(p=>[p,sortVal(p,sortBy)]));
  list.sort((a,b)=>{let x=vals.get(a),y=vals.get(b);return dir*(typeof x==='string'?x.localeCompare(y,'fr'):x-y)});
  if(offset>=list.length)offset=0;
  const step=40;
  const note=filter.hint==='yes'?'<p class="padtext">Les recruteurs suivent jusqu’à dix joueurs par génération. Ouvrez une fiche pour lire l’écho du staff. Leurs avis peuvent évoluer au fil des saisons.</p>':'';
- return note+playerRows(list.slice(offset,offset+step),roster?'squad':academy?'academy':'market')+`<div class="ph row between"><small>${num(list.length)} joueur${list.length>1?'s':''} · * Donnée estimée</small>${list.length>step?`<div class="row">${offset?btn('prev','Précédent','chevron-left'):''}${offset+1}–${Math.min(list.length,offset+step)}${offset+step<list.length?btn('next','Suivant','chevron-right'):''}</div>`:''}</div>`;
+ const count=roster&&tab==='end'?renewable(list).length:0;
+ const bulk=count?`<div class="ph row wrap between"><b>${count} contrat${count>1?'s':''} à prolonger</b>${btn('bulkask','Prolongations groupées','clipboard-pen','primary')}</div>`:'';
+ return note+bulk+playerRows(list.slice(offset,offset+step),roster?'squad':academy?'academy':'market')+`<div class="ph row between"><small>${num(list.length)} joueur${list.length>1?'s':''} · * Donnée estimée</small>${list.length>step?`<div class="row">${offset?btn('prev','Précédent','chevron-left'):''}${offset+1}–${Math.min(list.length,offset+step)}${offset+step<list.length?btn('next','Suivant','chevron-right'):''}</div>`:''}</div>`;
 }
 function listPage(){
  const roster=page==='squad',academy=page==='academy',report=page==='reports';
  const options=roster?{all:'Tous',line:'Feuille de match',reserve:'Réservistes',hurt:'Blessés',...nat()?{}:{end:'Fin de contrat'}}:report?{reports:'Rapports',watch:'Favoris'}:nat()?{available:'Disponibles',group:'Convoqués'}:null;
  const heading=academy?`<div><h2>Promotion ${s.year}</h2><p>${esc(s.director.name)} · ${stars(s.director.quality)}</p></div>`:options?tabs(options,tab||Object.keys(options)[0]):`<h2>Marché des joueurs</h2>`;
- const bulk=roster&&tab==='end'&&renewable().length?btn('bulkask','Prolongations groupées','clipboard-pen','primary'):'';
  const amax={'':'Tous les âges',20:'20 ans et moins',23:'23 ans et moins',25:'25 ans et moins',30:'30 ans et moins',35:'35 ans et moins'};
  const cList=Object.fromEntries(Object.entries(COUNTRY).sort((a,b)=>a[1].localeCompare(b[1],'fr')));
  return `<div class="stack">${academy?Releve.academy():''}${report?missionStatus():''}${!roster&&!academy&&!nat()?budgetInfo():''}${page==='market'&&!nat()?Renforts.banner():''}
- <section class="panel"><div class="ph row wrap between">${heading}${bulk||navBtn(roster?'lineup':'staff',roster?'Composition':academy?'Responsable de formation':'Recruteurs',roster?'shirt':'user-search')}</div>
+ <section class="panel"><div class="ph row wrap between">${heading}${navBtn(roster?'lineup':'staff',roster?'Composition':academy?'Responsable de formation':'Recruteurs',roster?'shirt':'user-search')}</div>
  ${academy?`<div class="row wrap ph between"><span>${s.academy.length} / ${Finance.academyLimit(s)} places · ${s.prospects.length} dossiers en attente</span>${navBtn('youth','Examiner les candidatures','target','primary')}</div><p class="padtext">Envoyez un recruteur depuis Staff ou étudiez les candidatures locales dans Détection à partir de la deuxième saison. Promouvez vos espoirs avant leurs 22 ans.</p>`:''}
  ${nat()&&!roster&&!report?'<p class="padtext">Convoquez ou écartez un joueur depuis sa fiche. Groupe de 23 à 36 joueurs, renforts médicaux possibles.</p>':''}
  <div class="tools row wrap"><input id="q" placeholder="Nom ou club" aria-label="Nom ou club" value="${esc(filter.q||'')}">${sel('pos',{'':'Tous les postes',...POS},filter.pos,'Poste')}
@@ -299,14 +304,14 @@ const inboxTitle=pg=>Vestiaire.title(pg);
 function render(){
  if(s.duo?.curtain||s.duo?.reveal){$('#app').innerHTML=Duo.screen();return}
  if(s.live){$('#app').innerHTML=`<main class="matchmain">${Live.view(s.live)}</main>`;return}
- const views={board:Relations.view,cups:Cups.view,journal:Desk.journal,career:Desk.career,museum:Desk.museum,youth:Youth.view,espoirs:Youth.espoirs,deals:Mercato.view,inbox,squad:listPage,market:listPage,academy:listPage,staff:staffPage,reports:listPage,lineup:()=>Heritage.brief()+Lineup.view()+Relations.brief(),table:tablePage,calendar,history,tactics:Training.view,individual:PositionsPanel.view,finance};
+ const views={effectif:EffectifUI.view,board:Relations.view,cups:Cups.view,journal:Desk.journal,career:Desk.career,museum:Desk.museum,youth:Youth.view,espoirs:Youth.espoirs,deals:Mercato.view,inbox,squad:listPage,market:listPage,academy:listPage,staff:staffPage,reports:listPage,lineup:()=>Heritage.brief()+Lineup.view()+Relations.brief(),table:tablePage,calendar,history,tactics:Training.view,individual:PositionsPanel.view,finance};
  $('#app').innerHTML=Vestiaire.render(views);
 }
-function go(pg){
- if(nat()&&['academy','youth','espoirs','deals','board'].includes(pg)){
+function go(pg,initialFilters={}){
+ if(nat()&&['academy','youth','espoirs','effectif','deals','board'].includes(pg)){
    if(s.alt){Office.swap(s);save()}else pg='home';
  }
- closeModal();menu=false;page=pg;tab='';filter={};offset=0;sortBy=pg==='squad'?'num':'rating';dir=pg==='squad'?1:-1;leagueId='';
+ closeModal();menu=false;page=pg;tab='';filter=initialFilters;offset=0;sortBy=pg==='squad'?'num':'rating';dir=pg==='squad'?1:-1;leagueId='';
  render();window.scrollTo(0,0);
 }
 function closeModal(){
@@ -326,7 +331,7 @@ function settings(){
  openModal('Ma carrière',`<div class="row">${badge(team(),49)}<div><h2>${esc(s.manager)}</h2><p>${esc(team().name)} · ${season()}</p></div></div><div class="block stack">
  ${btn('save','Sauvegarder dans ce navigateur','save','primary')}${btn('export','Exporter la carrière (.json)','download')}${btn('import','Importer une carrière','upload')}${btn('new','Nouvelle carrière','circle-plus')}</div>
  ${Vault.view()}<p>La sauvegarde automatique utilise ce navigateur. Exportez un fichier avant de changer d’appareil ou de commencer une nouvelle partie.</p>
- <details><summary>Règles et sources · Version 3.2</summary><p>Une nouvelle carrière commence le premier samedi de juillet 2026 avec l’équipe de votre choix. Continuez jusqu’au prochain match, jouez-le en direct ou utilisez le menu de simulation. Une saison compte 52 semaines. Le champion de Pro D2 remplace le 14ᵉ du Top 14. Le finaliste battu reçoit le 13ᵉ en barrage. Le même principe relie Nationale et Pro D2.</p>
+ <details><summary>Règles et sources · Version 3.3</summary><p>Une nouvelle carrière commence le premier samedi de juillet 2026 avec l’équipe de votre choix. Continuez jusqu’au prochain match, jouez-le en direct ou utilisez le menu de simulation. Une saison compte 52 semaines. Le champion de Pro D2 remplace le 14ᵉ du Top 14. Le finaliste battu reçoit le 13ᵉ en barrage. Le même principe relie Nationale et Pro D2.</p>
  <p>La projection du staff est réévaluée en juillet. Les profils remarqués partagent des indices, sans garantie de réussite. Minutes, âge et forme font varier la projection. Le staff réduit l’incertitude et accompagne les espoirs. Les retraites interviennent de 38 à 42 ans.</p><p>Effectifs 2026 et 2026–27 issus de It’s Rugby, Japan Rugby League One et Wikipédia. Les données signalées par * sont estimées. Les contrats, notes, budgets, calendriers, sélections et blessures sont simulés. Les joueurs générés sont signalés. Détails et crédits dans le dossier source.</p></details>`);Vault.opened();
 }
 function searchModal(){
@@ -350,23 +355,31 @@ function showGame(week){
   openModal(when(f.week,'full'),`<div class="row identity">${badge(vs(f),56)}<div><h2>${esc(vs(f).name)}</h2><p>${comp(f)} · ${esc(f.venue||club(f.home).stadium)}</p>${form(vs(f).id)}</div></div><p>${club(vs(f).id).temporary?'Sélection en tournée':place(rank(vs(f).id))+' au classement'} · ${f.home===s.id?'Domicile':'Extérieur'}</p><div class="modalfoot row wrap">${btn('team','Voir le groupe','users','',vs(f).id)}${navBtn('lineup','Composition','shirt')}${f===Sim.next(s)?btn('continue','Aller au match','play','primary'):''}</div>`);
  }
 }
-function renewable(){
- return nat()?[]:Sim.squad(s).filter(p=>!p.loan&&!p.joker&&!p.precontract&&p.contract===1&&p.retire>p.age+1).map(p=>({p,w:Math.ceil(.95*Sim.pay(p)),years:Math.min(3,p.retire-p.age)})).sort((a,b)=>(a.w-a.p.wage)-(b.w-b.p.wage));
+function renewable(players=filteredPlayers()){
+ if(nat()||page!=='squad'||tab!=='end')return [];
+ return players.filter(p=>!p.loan&&!p.joker&&!p.precontract&&p.contract===1&&p.retire>p.age+1).map(p=>{
+   const years=Math.min(3,p.retire-p.age),w=Business.salaryFloor(s,p,years);
+   return {p,w,years,delta:w-p.wage};
+ }).sort((a,b)=>a.delta-b.delta);
 }
 function bulkAsk(){
  const list=renewable();
- confirmBox('Prolongations groupées',`<p>Choisissez les joueurs à conserver. Chaque contrat couvre trois saisons au maximum, saison en cours comprise.</p>
- <div class="stack">${list.map(({p,w,years})=>`<label class="row"><input type="checkbox" class="renew" value="${p.id}" checked>${rating(p.rating)}<span class="stretch">${esc(p.name)}<small>${POS[p.pos]} · ${p.age} ans</small></span><b>${w} k€/an</b><span>${years} ans</span></label>`).join('')}</div>
- <div class="block" id="renewtotal"></div>`,'bulk','','Prolonger');
+ if(!list.length)return toast('Aucun contrat à prolonger avec ces filtres.');
+ confirmBox('Prolongations groupées',`<p>Seuls les joueurs correspondant aux filtres sont proposés, toutes pages confondues. Les durées incluent la saison en cours.</p>
+ <div class="row wrap">${btn('renew-all','Tout cocher','check')}${btn('renew-none','Tout décocher','x')}</div>
+ <div class="stack block" id="renewplayers">${list.map(({p,w,years,delta})=>`<label class="row"><input type="checkbox" class="renew" value="${p.id}" checked>${rating(p.rating)}<span class="stretch">${esc(p.name)}<small>${POS[p.pos]} · ${p.age} ans · ${years} saisons</small></span><span><b>${num(w)} k€/an</b><small class="${delta>0?'negative':delta<0?'positive':''}">${delta?signed(delta)+' k€/an':'Inchangé'}</small></span></label>`).join('')}</div>
+ <div class="block" style="position:sticky;bottom:0;background:var(--panel);padding:12px 0" id="renewtotal" aria-live="polite"></div>`,'bulk','','Prolonger');
  checkPayroll();
 }
 function checkPayroll(){
- const ids=new Set([...document.querySelectorAll('.renew:checked')].map(e=>e.value));
+ const ids=new Set([...document.querySelectorAll('#renewplayers .renew:checked')].map(e=>e.value));
  const list=renewable().filter(r=>ids.has(r.p.id));
- const room=s.cap-Sim.wages(s)-list.reduce((v,r)=>v+r.w-r.p.wage,0);
- $('#renewtotal').textContent=ids.size+' contrat(s) · Marge salariale après signature de '+num(room)+' k€';
+ const delta=list.reduce((v,r)=>v+r.delta,0),room=s.cap-Sim.wages(s)-delta;
+ $('#renewtotal').textContent=`${list.length} contrat${list.length>1?'s':''} · Salaires ${signed(delta)} k€/an · Marge restante de ${num(room)} k€`;
+ const estimate=Finance.forecast(s,{wage:delta});
+ if(estimate&&list.length)$('#renewtotal').insertAdjacentHTML('beforeend',`<small class="${estimate.firstDeficit?'negative':''}">Solde estimé en juin · ${cash(estimate.balance)}${estimate.firstDeficit?' · Découvert prévu':''}</small>`);
  $('#renewtotal').classList.toggle('negative',room<0);
- document.querySelector('[data-act="bulk"]').disabled=room<0||!ids.size;
+ document.querySelector('[data-act="bulk"]').disabled=room<0||!list.length;
  return room>=0?list:[];
 }
 function nextSeason(){
@@ -446,7 +459,7 @@ function handle(act,d){
  }
  if(Welcome.active())return Welcome.action(act,d);
  const id=d.id,p=player(id);
- if(Direct.action(act,d)||Briefing.action(act,d)||Heritage.action(act,d)||Duo.action(act,d)||PositionsPanel.action(act,d)||MatchPlan.action(act,d)||Training.action(act,d)||Youth.action(act,d)||Relations.action(act,d)||Coaching.action(act,d)||Live.action(act,d)||Lineup.action(act,d)||Cups.action(act,d)||Finance.action(act,d)||Sport.action(act,d)||Mercato.action(act,d)||Vault.action(act,d)||Desk.action(act,id))return;
+ if(EffectifUI.action(act,id)||Direct.action(act,d)||Briefing.action(act,d)||Heritage.action(act,d)||Duo.action(act,d)||PositionsPanel.action(act,d)||MatchPlan.action(act,d)||Training.action(act,d)||Youth.action(act,d)||Relations.action(act,d)||Coaching.action(act,d)||Live.action(act,d)||Lineup.action(act,d)||Cups.action(act,d)||Finance.action(act,d)||Sport.action(act,d)||Mercato.action(act,d)||Vault.action(act,d)||Desk.action(act,id))return;
  switch(act){
  case 'go':return go(d.page);
  case 'menu':menu=!menu;return render();
@@ -472,10 +485,13 @@ function handle(act,d){
  case 'newseason':Sim.newSeason(s);save();return go(s.coach.fired?'career':'home');
  case 'expiry':go('squad');tab='end';return render();
  case 'bulkask':return bulkAsk();
+ case 'renew-all':case 'renew-none':
+    document.querySelectorAll('#renewplayers .renew').forEach(box=>box.checked=act==='renew-all');
+    return checkPayroll();
  case 'bulk':{
-    const list=checkPayroll().sort((a,b)=>(a.w-a.p.wage)-(b.w-b.p.wage));
+    const list=checkPayroll();
     const signed=list.filter(({p,w,years})=>!Sim.transfer(s,p,0,w,years));
-    return finish(signed.length+' prolongation(s) signée(s).'+(signed.length<list.length?' Certains contrats restent à négocier.':''));
+    return finish(signed.length+(signed.length>1?' prolongations signées.':' prolongation signée.')+(signed.length<list.length?' Certains contrats restent à négocier.':''));
  }
  case 'readall':s.news.forEach(m=>m.read=true);return finish();
  case 'mail':{
@@ -549,7 +565,7 @@ document.addEventListener('change',async e=>{
   el.value='';return;
  }
  if(Welcome.active())return Welcome.change(el);
- if(Briefing.change(el)||PositionsPanel.change(el)||MatchPlan.change(el)||Training.change(el)||Lineup.change(el)||Sport.change(el)||Finance.change(el)||Cups.change(el))return;
+ if(EffectifUI.change(el)||Youth.change(el)||Briefing.change(el)||PositionsPanel.change(el)||MatchPlan.change(el)||Training.change(el)||Lineup.change(el)||Sport.change(el)||Finance.change(el)||Cups.change(el))return;
  if(el.classList.contains('renew')&&$('#renewtotal'))return checkPayroll();
  if(['pos','maxAge','minRating','division','born','interest','hint','generation','flex'].includes(id)){filter[id]=value;offset=0;$('#rows').innerHTML=filtered()}
  if(['training','tactic','intensity'].includes(id)){s[id]=value;save();render()}

@@ -1,3 +1,45 @@
 .fn .fn-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
 .fn h2+.fn-row{margin-top:14px}.fn details{padding:10px 0;border-top:1px solid var(--line)}.fn summary{font-weight:600;color:#c5b2ff;margin-bottom:8px}.fn details .row{padding-block:3px}.fn-player{display:block;color:var(--muted);padding:4px 0}.fn-player:hover{color:white}.fn input[type=checkbox]{accent-color:var(--purple);min-height:20px}.fn .cells{margin-bottom:8px}
 @media(max-width:550px){.fn .cells{grid-template-columns:repeat(2,1fr);gap:10px 0}.fn .cell:nth-child(3){border:0}.fn .fn-row .btn{width:100%}}
+
+/* La projection se lit en soldes, le graphique historique en mouvements. */
+.fn-outlook{margin:18px 0;padding:16px;border:1px solid #a491ff54;border-radius:14px;background:linear-gradient(115deg,#8265d42b,#3e736221)}
+.fn-outlook>div{flex:1 1 270px;min-width:0}
+.fn-outlook p{margin:4px 0 0}
+.fn-plan{display:grid;grid-template-columns:4fr 6fr;gap:clamp(16px,2.4vw,36px)}
+.fn-plan>div{min-width:0}
+.fn-plan h2,.fn-advice h2{color:var(--text);font-size:16px}
+.fn-inputs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:12px 0}
+.fn-inputs input{font-size:15px;height:42px}
+.fn-inputs .field{justify-content:end}
+.fn-future{display:grid;grid-template-columns:1fr 1fr;gap:16px;background:#a183ff12;border:1px solid #ba9eff38;border-radius:14px;padding:14px;margin:16px 0}
+.fn-future b{font-size:17px}
+.fn-future>div:last-child{color:var(--mint)}
+#fn-impact{margin:14px 0}
+#fn-impact p.negative{color:var(--red)}
+#fn-monthly{overflow:auto}
+.fn-months{font-size:12px;margin-bottom:12px;text-align:right}
+.fn-months caption{font-size:16px;font-weight:650;text-align:left;letter-spacing:-.4px;margin:0 0 14px}
+.fn-months th,.fn-months td{text-align:right;font-size:12px;padding:8px 6px}
+.fn-months th:first-child{text-align:left}
+.fn-months tbody th{color:var(--text);font-weight:550;background:transparent}
+.fn-months tbody tr:hover{background:#ffffff08}
+.fn-months td:nth-child(4){font-weight:720}
+.fn-months i{display:block;height:7px;background:var(--mint);border-radius:0 4px 4px 0;min-width:2px}
+.fn-months i.debit{background:var(--red)}
+.fn-months tr :last-child{width:24%}
+.fn-months tr:last-child{background:#8673ff12}
+.fn-advice{border-top:1px solid var(--line);margin-top:20px;padding-top:16px}
+.fn-advice .btn{flex-direction:row-reverse;margin-left:6px;padding:4px 10px;font-size:12px;min-height:32px}
+@media(max-width:800px){
+ .fn-plan{grid-template-columns:1fr}
+ .fn-months tr :last-child{width:20%}
+}
+@media(max-width:530px){
+ .fn-outlook .btn{width:100%;white-space:normal}
+ .fn-months tr :last-child{display:none}
+ .fn-months th,.fn-months td{font-size:11.5px;padding:8px 3px}
+ .fn-advice .btn{display:flex;margin:8px 0}
+ .fn-inputs .field{font-size:11px}
+ .fn-inputs input{padding:7px}
+}

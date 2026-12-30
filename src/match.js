@@ -381,6 +381,10 @@ const Match = (() => {
     const bias=s===0?home:-home;
     const power=att.pack-def.pack,pace=att.run-def.run;
     const enemy=teamAt(m,d);
+    // Contester le ruck ralentit la sortie adverse et aide à récupérer le
+    // ballon. Le défenseur s'expose en revanche au sifflet de l'arbitre.
+    // Les anciennes parties conservent la valeur neutre, sans tirage en plus.
+    const pressure=enemy.strategy?.discipline==='safe'?-1:enemy.strategy?.discipline==='hunt'?1:0;
     const counter=(counters[team.tactic]===enemy.tactic?1:0)-(counters[enemy.tactic]===team.tactic?1:0);
     const kick=team.tactic==='kick',close=['maul','pick','power'].includes(team.tactic);
     const drive=kind==='lineouts'&&team.strategy?.conquest==='drive';
@@ -389,7 +393,7 @@ const Match = (() => {
     const platform=(attempt&&won?7:0)+(won&&call?call.edge:0)+space;
     const weather=wet?(kick?2:close?1.5:-1.5):wind&&kick?-3:0;
     const push=clamp(power*.30+pace*.37+(att.foot-def.foot)*.15+(att.level-def.def)*.18+
-      bias+counter*1.95-wall(enemy.strategy?.defense,team.tactic)+weather+(drive?2:0)+(deep?1:0)+platform,-29,29);
+      bias+counter*1.95-wall(enemy.strategy?.defense,team.tactic)+weather+(drive?2:0)+(deep?1:0)+platform-1.5*pressure,-29,29);
     const speed=att.speed.tempo;
     m.phases++;
     const ball=clamp(.68+random(m)*.22+att.plan.ball*.012,.57,.97);
@@ -402,7 +406,7 @@ const Match = (() => {
     st.tackles[s]+=Math.floor(1+random(m)*3);
     st.metres[s]+=Math.round(9+random(m)*23+push*.22+att.plan.run);
     st.metres[d]+=Math.floor(2+random(m)*7);
-    const foul=random(m)<clamp(.63+def.fouls+push*.004,.39,.83);
+    const foul=random(m)<clamp(.63+def.fouls+push*.004+.105*pressure,.39,.83);
     if(foul){
       st.penalties[d]++;
       recordLoss(m,'penalties',minute-1,d);
@@ -452,7 +456,7 @@ const Match = (() => {
     if(!foul&&action<chance+((minute>=70&&gap>=0&&gap<=3) ? .16:.026)){
       goal(m,s,minute,'drop');return;
     }
-    const loss=random(m)<.46+.055*att.plan.risk+(wet ? .064:0)-.003*push+.003*(def.ruck-att.ruck)-.002*(att.passing-72);
+    const loss=random(m)<.46+.055*att.plan.risk+(wet ? .064:0)-.003*push+.003*(def.ruck-att.ruck)-.002*(att.passing-72)+.10*pressure;
     if(loss)st.turnovers[d]++;
     if(random(m)<.40){
       const p=pick(m,teamAt(m,loss?d:s),loss?choices.foul:choices.wide);

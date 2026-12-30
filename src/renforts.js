@@ -35,7 +35,7 @@ const Renforts=(()=>{
     const wages=staying.reduce((a,p)=>a+(delta>0&&p.promise?.rise?Math.round(p.wage*1.1):p.wage),0);
     const future=incoming.reduce((a,p)=>a+p.precontract.wage,0);
     const cap=ceiling(s.year+1,league,s.strict);
-    return {league,wages,future,incoming,cap,room:cap-wages-future,count:incoming.length+staying.length};
+    return {league,wages,future,incoming,staying,cap,room:cap-wages-future,count:incoming.length+staying.length};
   }
   function expiring(s,p){
     return !!(p&&s.players[p.id]===p&&p.club&&!Business.managed(s,p.club)&&
@@ -207,7 +207,7 @@ const Renforts=(()=>{
     const hint=total?total+' précontrat(s) signé(s) pour juillet':opening(s)?'Joueurs en fin de contrat · Sans indemnité':'Précontrats dès janvier · Consulter les projections';
     return `<section class="panel rf-banner">
        <div class="row between wrap ph"><span class="stretch"><b>Anticiper la saison ${season(s.year+1)}</b><small>${hint}</small></span>
-       ${btn('rf-future','Préparer juillet','calendar-clock')}</div>
+       ${navBtn('effectif','Plan d’effectif','clipboard-list')}${btn('rf-future','Préparer juillet','calendar-clock')}</div>
        ${waiting.map(p=>`<div class="row wrap between ph border"><span class="stretch"><b>${esc(p.name)} · ${POS[p.pos]}</b><small>Absence de ${p.injury} semaines · Remplacement possible</small></span>${btn('rf-cover','Chercher un joker','heart-pulse','primary',p.id)}</div>`).join('')}
        ${active.map(p=>`<div class="row wrap between ph border"><span class="stretch"><b>Joker · ${esc(p.name)}</b><small>${mission(p)}</small></span>${btn('rf-joker','Gérer la mission','clipboard-list',p.joker.end?'primary':'',p.id)}</div>`).join('')}
        ${!waiting.length&&!active.length?'<div class="ph border"><small>Joker médical disponible dès huit semaines d’absence, jusqu’à l’avant-dernière semaine de juin.</small></div>':''}
@@ -229,6 +229,8 @@ const Renforts=(()=>{
     return '';
   }
   function dashboard(){
+    const preferred=page==='effectif'?$('#ef-division')?.value:null;
+    const position=page==='effectif'?$('#ef-pos')?.value:null;
     const all=Sim.all(s),leagues=scenarios(s),rows=leagues.map(l=>projection(s,l,all));
     const cards=rows.map(r=>`<div class="rf-box">
       <b>${divisionName(r.league)}</b><small>${r.count} joueurs engagés · ${cash(r.wages+r.future)} / ${cash(r.cap)}</small>
@@ -241,8 +243,8 @@ const Renforts=(()=>{
       ${agreed?'<div><h2>Précontrats signés</h2>'+agreed+'</div>':''}
       <div><h2>Fins de contrat en juin</h2>
       <p>${opening(s)?'Choisissez une division et validez l’accord.':'Signatures dès janvier. Ajoutez vos cibles aux favoris sur leur fiche.'} ${leagues.length>1?'Chaque accord vaut pour une seule division. Prévoyez une solution de repli dans l’autre cas.':''}</p>
-      <div class="rf-tools">${sel('rf-league',Object.fromEntries(leagues.map(l=>[l,divisionName(l)])),division(team()),'Division visée')}
-        ${sel('rf-pos',{'':'Tous les postes',...POS},'','Poste')}
+      <div class="rf-tools">${sel('rf-league',Object.fromEntries(leagues.map(l=>[l,divisionName(l)])),preferred||division(team()),'Division visée')}
+        ${sel('rf-pos',{'':'Tous les postes',...POS},position||'','Poste')}
         <input type="search" aria-label="Nom ou club" id="rf-query" placeholder="Nom ou club"></div>
       <div id="rf-list"></div></div></div>`,true);
     shortlist();
@@ -332,5 +334,5 @@ const Renforts=(()=>{
     }
     return true;
   }
-  return {banner,profile,action,week,summer,results,leave,injury,scenarios,projection,terms,context,reserve,candidates,eligible,hire,keep,release};
+  return {division,label,banner,profile,action,week,summer,results,leave,injury,scenarios,projection,terms,context,reserve,candidates,eligible,hire,keep,release};
 })();

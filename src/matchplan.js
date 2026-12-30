@@ -6,6 +6,28 @@ const MatchPlan=(()=>{
  const ready=p=>p&&!p.red&&!p.yellowUntil&&!p.out;
  const target=(s,id=s.id)=>Sim.fixtures(s,id).find(f=>!f.score);
  const key=(s,f)=>f?[s.year,f.week,f.home,f.away].join('/'):'';
+ const disciplines={safe:'Limiter les fautes',balanced:'Équilibre',hunt:'Gratter plus'};
+ const discipline=strategy=>Object.hasOwn(disciplines,strategy?.discipline)?strategy.discipline:'balanced';
+ function setDiscipline(s,value){
+   if(!Object.hasOwn(disciplines,value))return false;
+   (s.strategy??={})[s.id]={...Sport.strategy(s,s.id),discipline:value};
+   return true;
+ }
+ function disciplineTip(strategy,intensity){
+   const mode=discipline(strategy);
+   const tip=mode==='safe'?'Laissez les rucks disputés. Vous risquez moins de pénalités, mais vous récupérez moins de ballons et l’adversaire joue plus vite.':
+     mode==='hunt'?'Contestez davantage les rucks pour ralentir les sorties et récupérer des ballons. Le risque de pénalité augmente.':
+     'Contestez les rucks quand le soutien adverse tarde à arriver. Limitez les fautes pour protéger une avance ou grattez plus pour reprendre le ballon.';
+   if(intensity==='high'&&strategy?.defense==='blitz')return tip+' L’intensité élevée et la montée agressive augmentent le risque de faute.';
+   if(intensity==='high')return tip+' L’intensité élevée augmente le risque de faute.';
+   if(strategy?.defense==='blitz')return tip+' La montée agressive augmente le risque de faute.';
+   return tip;
+ }
+ function disciplineRecord(s){
+   const recent=Sim.fixtures(s).filter(f=>f.details?.stats?.penalties&&f.details.stats.turnovers).slice(-3);
+   const total=key=>recent.reduce((n,f)=>n+f.details.stats[key][Number(f.away===s.id)],0);
+   return {games:recent.length,penalties:total('penalties'),turnovers:total('turnovers')};
+ }
  function plans(s,id=s.id){
    const fixture=key(s,target(s,id)),saved=s.gameplans?.[id];
    return saved?.fixture===fixture?saved.rules:[];
@@ -143,5 +165,5 @@ const MatchPlan=(()=>{
    if(p?.returnPlan&&Object.hasOwn(limits,el.value)){p.returnPlan.limit=Number(el.value);save();toast('Temps de jeu mis à jour.')}
    return true;
  }
- return {program,plans,attach,check,respond,prompt,recovered,rehab,medical,action,change};
+ return {disciplines,discipline,setDiscipline,disciplineTip,disciplineRecord,program,plans,attach,check,respond,prompt,recovered,rehab,medical,action,change};
 })();

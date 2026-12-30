@@ -3,7 +3,7 @@ const Mercato=(()=>{
   'use strict';
   const mood=p=>tag('Moral '+(p.morale??70)+'/100',(p.morale??70)>=70?'mint':p.morale<50?'pink':'');
   const currentBid=p=>(s.deals||[]).find(d=>d.id===p.id&&d.end>Business.day(s)&&d.from===p.club);
-  const canBorrow=p=>p.club&&p.club!==s.id&&!p.loan&&p.age<=25&&p.season.minutes<=650&&!Business.unavailable(s,p,true)&&s.week<53;
+  const canBorrow=p=>!Business.loanTerms(s,p).error;
   function interestLabel(p,interest){
     if(interest==='open')return 'Intéressé par le club';
     if(interest==='unknown')return 'Intérêt à vérifier';
@@ -55,10 +55,24 @@ const Mercato=(()=>{
       ${info?`<p>${esc(info)}</p>`:''}
       ${r?`<p>${esc(s.teams[r.to]?.short)} a proposé ${cash(r.fee)}. Réponse attendue dans ${r.end-Business.day(s)} semaines.</p>`:''}</div>`;
   }
+  const metric=(title,x)=>`<div><small>${title}</small><b class="${x<0?'negative':''}">${num(x)} k€</b></div>`;
+  function outlook({fee,bonus,wage,weeks}){
+    const forecast=Finance.projections(s),base=forecast(),plan=forecast({fee,bonus,wage,weeks});
+    if(!plan)return '';
+    const first=plan.firstDeficit;
+    const alert=first?`<span class="negative">Découvert prévu ${first.week===s.week&&plan.start<0?'dès la signature':'en '+first.label.toLowerCase()} · ${cash(first.balance)}</span>`:'';
+    const reserve=plan.draw?'Prélèvement prévu sur la réserve · '+cash(plan.draw):'';
+    return metric('Juin sans accord',base.balance)+metric('Juin avec accord',plan.balance)+
+      (alert||reserve?`<small class="mc-alert">${[alert,reserve].filter(Boolean).join('<br>')}</small>`:'');
+  }
   function afterOffer(p,o){
-    const money=s.budget-o.fee-o.bonus,room=s.cap-Sim.wages(s)+(p.club===s.id?p.wage:0)-o.pay;
-    const metric=(title,x)=>`<div><small>${title}</small><b class="${x<0?'negative':''}">${num(x)} k€</b></div>`;
-    return metric('Transferts restants',Math.min(Pricing.room(s)-o.fee,money))+metric('Trésorerie',money)+metric('Marge par an',room)+metric('Coût sur '+o.years+' an'+(o.years>1?'s':''),o.pay*o.years+o.fee+o.bonus);
+    const money=s.budget-o.fee-o.bonus,wage=o.pay-(p.club===s.id?p.wage:0),room=s.cap-Sim.wages(s)-wage;
+    return metric('Transferts restants',Math.min(Pricing.room(s)-o.fee,money))+metric('Trésorerie',money)+metric('Marge par an',room)+
+      metric('Coût sur '+o.years+' an'+(o.years>1?'s':''),o.pay*o.years+o.fee+o.bonus)+outlook({fee:o.fee,bonus:o.bonus,wage});
+  }
+  function loanImpact(p){
+    const {pay,fee}=Business.loanTerms(s,p,+$('#mcShare').value);
+    $('#mc-loan').innerHTML=metric('Marge par an',s.cap-Sim.wages(s)-pay)+outlook({fee,wage:pay,weeks:+$('#mcPeriod').value});
   }
   function deal(p,mode='initial'){
     const renew=p.club===s.id,err=Business.unavailable(s,p);
@@ -93,6 +107,7 @@ const Mercato=(()=>{
   const terms=()=>({role:$('#mcRole').value,bonus:+$('#mcBonus').value,clause:!!$('#mcClause')?.checked,rise:!!$('#mcRise')?.checked});
   const readOffer=()=>({fee:+($('#fee')?.value||0),pay:+$('#pay').value,years:+$('#term').value,...terms()});
   if(typeof document!=='undefined')document.addEventListener('input',e=>{
+    if(['mcShare','mcPeriod'].includes(e.target.id))return loanImpact(s.players[$('#mc-loan').dataset.player]);
     const form=e.target.closest('.mc-neg');if(!form)return;
     const p=s.players[form.dataset.player];if(!p)return;
     form.querySelector('.mc-impact').innerHTML=afterOffer(p,readOffer());
@@ -108,15 +123,17 @@ const Mercato=(()=>{
     }else toast(err);
   }
   function borrow(p){
-    const optPrice=Math.ceil(Sim.cost(p)*1.12),weeks=53-s.week;
+    const optPrice=Math.ceil(Sim.cost(p)*1.12),weeks=53-s.week,loan=Business.loanTerms(s,p);
     const periods=Object.fromEntries([...new Set([13,26,weeks])].filter(n=>n<=weeks).map(n=>[n,n===weeks?'Fin de saison · '+n+' sem.':n+' semaines']));
     const split=Object.fromEntries([40,50,60,70,80,90,100].map(n=>[n,n+' % · '+cash(Math.ceil(n*p.wage/100))+'/an']));
     openModal('Négocier un prêt',identity(p)+`<div class="block">
-      <p>Le club réclame une indemnité de prêt de ${cash(Math.round(Sim.cost(p)*.065))}. Marge salariale de ${cash(s.cap-Sim.wages(s))} par an.</p>
-      <div class="gridtwo">${field('Durée',sel('mcPeriod',periods,weeks))}${field('Salaire à votre charge',sel('mcShare',split,p.rating>=76?70:40))}</div>
+      <p>Le club réclame une indemnité de prêt de ${cash(loan.fee)}. Marge salariale de ${cash(s.cap-Sim.wages(s))} par an.</p>
+      <div class="gridtwo">${field('Durée',sel('mcPeriod',periods,weeks))}${field('Salaire à votre charge',sel('mcShare',split,loan.share))}</div>
+      <div class="mc-impact" id="mc-loan" data-player="${p.id}" aria-live="polite"></div>
       <div class="block">${check('mcOption','Option d’achat de '+cash(optPrice),false)}</div>
       <p>L’option doit être exercée sur la fiche du joueur avant la fin du prêt. Il doit accepter le projet et retrouver son salaire complet.</p>
       <div class="modalfoot row wrap">${btn('player','Retour','chevron-left','',p.id)}${btn('mc-contract','Conclure le prêt','check','primary',p.id)}</div></div>`);
+    loanImpact(p);
   }
   function counter(p,d){
     const t=s.teams[d.to];
